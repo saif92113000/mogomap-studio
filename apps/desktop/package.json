@@ -1,0 +1,24 @@
+{
+  "name": "@mogomap/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows 11 Desktop App (Electron) for MoGoMap Studio with frameless HDMI projector output & built-in LAN Wi-Fi sync server for iPhone 16 Pro.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "electron .",
+    "server": "npm run build && node dist/cli-server.js",
+    "dist:win": "npm run build && electron-builder --win --config electron-builder.yml"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.14",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.7.3"
+  }
+}

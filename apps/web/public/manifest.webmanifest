@@ -1,0 +1,25 @@
+{
+  "name": "MoGoMap Studio",
+  "short_name": "MoGoMap",
+  "description": "Projection mapping studio for XGIMI MoGo 4 Laser — freestyle warping, masks, live shaders, templates & NYE 2027 countdown.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0e10",
+  "theme_color": "#0d0e10",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

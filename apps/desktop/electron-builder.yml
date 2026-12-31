@@ -1,0 +1,27 @@
+appId: com.mogomap.studio
+productName: MoGoMap Studio
+copyright: Copyright © 2026 MoGoMap Studio
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+  - from: ../web/dist
+    to: web
+    filter:
+      - "**/*"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: MoGoMap-Studio-${version}-${arch}-${target}.${ext}
+  icon: ../web/public/icons/icon.ico
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true

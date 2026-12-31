@@ -1,0 +1,27 @@
+{
+  "name": "mogomap-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Projection mapping studio inspired by MadMapper & MapMap, tailored for XGIMI MoGo 4 Laser (Web/iPhone 16 Pro PWA + Windows 11 Electron App + LAN Wi-Fi Sync).",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@mogomap/web",
+    "dev:all": "npm run build:engine && npm run dev --workspace=@mogomap/web",
+    "build:engine": "npm run build --workspace=@mogomap/engine",
+    "build:web": "npm run build:engine && npm run build --workspace=@mogomap/web",
+    "build:desktop": "npm run build:engine && npm run build --workspace=@mogomap/desktop",
+    "build": "npm run build:engine && npm run build --workspace=@mogomap/web && npm run build --workspace=@mogomap/desktop",
+    "typecheck": "npm run typecheck --workspace=@mogomap/engine && npm run typecheck --workspace=@mogomap/web && npm run typecheck --workspace=@mogomap/desktop",
+    "server": "npm run build:web && npm run server --workspace=@mogomap/desktop",
+    "start:desktop": "npm run build:web && npm run build:desktop && npm run start --workspace=@mogomap/desktop",
+    "test:engine": "npm run build:engine && node --test packages/engine/tests/*.test.mjs",
+    "test:server": "npm run build:desktop && node --test apps/desktop/tests/*.test.mjs",
+    "test": "npm run test:engine && npm run test:server"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,56 @@
+name: Build Windows 11 App & Verify Web
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Build engine, web PWA & desktop server
+        run: npm run build
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+      - name: Run engine, security & LAN server tests
+        run: npm test
+      - name: Upload Web PWA dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mogomap-web-pwa
+          path: apps/web/dist
+
+  build-windows:
+    runs-on: windows-latest
+    needs: verify-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build engine, web PWA, and Electron app
+        run: npm run build
+      - name: Package Windows 11 Installer & Portable EXE
+        run: npm run dist:win --workspace=@mogomap/desktop
+      - name: Upload Windows 11 Executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: mogomap-studio-windows-x64
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.blockmap

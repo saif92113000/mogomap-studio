@@ -1,0 +1,256 @@
+export interface Point {
+  x: number; // Normalized 0..1 projector canvas space
+  y: number; // Normalized 0..1 projector canvas space
+}
+
+export type SurfaceType = 'quad' | 'mesh' | 'triangle' | 'polygon' | 'circle' | 'mask';
+
+export type BlendMode = 'normal' | 'additive' | 'screen' | 'multiply';
+
+export type SourceType =
+  | 'shader'
+  | 'image'
+  | 'video'
+  | 'youtube'
+  | 'camera'
+  | 'screen'
+  | 'color'
+  | 'test-pattern'
+  | 'countdown'
+  | 'text';
+
+export type TestPatternType =
+  | 'alignment-grid'
+  | 'mogo4-focus'
+  | 'checkerboard'
+  | 'color-bars'
+  | 'white-field'
+  | 'crosshair';
+
+export interface EdgeFeather {
+  top: number;    // 0..0.45
+  right: number;  // 0..0.45
+  bottom: number; // 0..0.45
+  left: number;   // 0..0.45
+  gamma: number;  // 0.5..3.0
+}
+
+export interface CropRect {
+  x: number; // 0..1
+  y: number; // 0..1
+  w: number; // 0.05..1
+  h: number; // 0.05..1
+}
+
+export interface LaserBorderFX {
+  enabled: boolean;
+  width: number;      // 0..0.08 normalized UV border thickness
+  color: string;      // hex laser outline color
+  animated: boolean;  // animated chasing laser beam along edges
+  intensity: number;  // 0.2..2.0 glow boost
+}
+
+export interface SurfaceFX {
+  opacity: number;       // 0..1
+  brightness: number;    // 0..2 (1 default)
+  contrast: number;      // 0..2 (1 default)
+  saturation: number;    // 0..2.5 (1 default)
+  hue: number;           // -180..180 degrees
+  gamma: number;         // 0.4..2.4 (1 default)
+  speed: number;         // 0..3 (1 default)
+  scale: number;         // 0.25..4 (1 default)
+  colorA: string;        // hex color
+  colorB: string;        // hex color
+  audioReactive: boolean;
+  audioAmount: number;   // 0..2
+  feather: EdgeFeather;
+  crop: CropRect;
+  border: LaserBorderFX;
+  rotation: number;      // degrees
+  flipX: boolean;
+  flipY: boolean;
+}
+
+export interface Surface {
+  id: string;
+  name: string;
+  type: SurfaceType;
+  visible: boolean;
+  locked: boolean;
+  zIndex: number;
+  blendMode: BlendMode;
+  sourceId: string | null;
+  /**
+   * Normalized canvas points (0..1):
+   * - quad / circle: 4 corners [TL, TR, BR, BL]
+   * - triangle: 3 corners
+   * - mesh: (meshRows + 1) * (meshCols + 1) row-major control points
+   * - polygon / mask: N >= 3 vertices
+   */
+  points: Point[];
+  meshCols: number;
+  meshRows: number;
+  /** When true, mesh control points are Catmull-Rom bicubic subdivided into silky curves */
+  smoothMesh?: boolean;
+  /** Mask options (only used when type === 'mask') */
+  maskInverted: boolean;
+  maskFeather: number; // 0..0.15 normalized blur radius
+  fx: SurfaceFX;
+}
+
+export interface Source {
+  id: string;
+  name: string;
+  type: SourceType;
+  shaderId?: string;
+  customGlsl?: string;
+  mediaUrl?: string;      // Object URL or data URL or bundled path
+  mediaKey?: string;      // IndexedDB key for persistent user media
+  mediaName?: string;
+  mimeType?: string;
+  color?: string;
+  colorB?: string;
+  gradientAngle?: number;
+  testPattern?: TestPatternType;
+  muted?: boolean;
+  loop?: boolean;
+  playbackRate?: number;
+  paused?: boolean;
+  facingMode?: 'user' | 'environment';
+  /** Custom typography source options */
+  text?: string;
+  subtitle?: string;
+  fontStyle?: 'display' | 'mono' | 'serif';
+  textGlow?: boolean;
+  textBgTransparent?: boolean;
+  /** Live countdown source options (ISO timestamp string or 'nye-next') */
+  countdownTarget?: string;
+  countdownTestEndAt?: number | null; // Epoch ms for 10-second rehearsal test
+  countdownCelebrationText?: string;
+  /** Strictly validated 11-char YouTube Video ID (warped via CSS3D homography) */
+  youtubeVideoId?: string;
+}
+
+export interface CueSurfaceOverride {
+  visible?: boolean;
+  sourceId?: string | null;
+  opacity?: number;
+  brightness?: number;
+  colorA?: string;
+  colorB?: string;
+  speed?: number;
+  hue?: number;
+}
+
+export interface Cue {
+  id: string;
+  name: string;
+  transitionMs: number;
+  accentColor: string;
+  notes?: string;
+  surfaceOverrides: Record<string, CueSurfaceOverride>;
+}
+
+export interface ResolutionPreset {
+  label: string;
+  width: number;
+  height: number;
+  note?: string;
+}
+
+export interface ProjectSettings {
+  resolution: { width: number; height: number };
+  presetName: string;
+  bt2020Boost: boolean;
+  blackFloorClamp: number; // 0..0.12 (clamps dark grey DLP spill to pure 0)
+  masterBrightness: number; // 0..1.5
+  blackout: boolean;
+  masterFlash: boolean; // Momentary white/gold blinder flash (great for NYE midnight drop!)
+  freezeFrame: boolean;
+  showGridOverlay: boolean;
+  outputTestPattern: TestPatternType | null;
+  snapEnabled: boolean;
+  snapToGrid: boolean;
+  gridSize: number; // e.g., 0.05 (20 divisions)
+  audioEnabled: boolean;
+  audioGain: number; // 0.2..3
+  bpmEnabled: boolean;
+  bpm: number; // 60..190 BPM tap tempo clock
+  soloSurfaceId: string | null;
+  backgroundColor: string;
+  traceImageUrl: string | null;
+  traceOpacity: number; // 0..0.85
+  showFps: boolean;
+  autoAdvanceCues: boolean;
+  autoAdvanceSec: number;
+  activeCueId: string | null;
+}
+
+export interface Project {
+  version: 1;
+  id: string;
+  name: string;
+  updatedAt: number;
+  settings: ProjectSettings;
+  sources: Source[];
+  surfaces: Surface[];
+  cues: Cue[];
+}
+
+export interface AudioMetrics {
+  bass: number;   // 0..1
+  mid: number;    // 0..1
+  high: number;   // 0..1
+  energy: number; // 0..1
+  beat: number;   // 0..1 decaying impulse
+}
+
+export interface SnapGuide {
+  orientation: 'v' | 'h';
+  position: number;
+  kind: 'edge' | 'center' | 'vertex' | 'grid';
+}
+
+export interface SnapResult {
+  point: Point;
+  guides: SnapGuide[];
+}
+
+export interface ShaderDefinition {
+  id: string;
+  name: string;
+  category: 'Ambient' | 'Geometric' | 'Laser Filter' | 'Audio' | 'Nature' | 'Texture';
+  description: string;
+  defaultColorA: string;
+  defaultColorB: string;
+  defaultSpeed: number;
+  defaultScale: number;
+  fragment: string;
+}
+
+export interface MappingTemplate {
+  id: string;
+  name: string;
+  category: 'Home' | 'Architectural' | 'Event' | 'Calibration';
+  description: string;
+  tags: string[];
+  createProject: (base?: Partial<ProjectSettings>) => {
+    sources: Source[];
+    surfaces: Surface[];
+    cues: Cue[];
+  };
+}
+
+export type SyncRole = 'controller' | 'output' | 'studio';
+
+export type SyncMessage =
+  | { type: 'hello'; role: SyncRole; deviceName: string; clientId: string; room?: string }
+  | { type: 'peers'; count: number; outputs: number; controllers: number }
+  | { type: 'state:request'; clientId: string }
+  | { type: 'state:full'; project: Project; senderId: string; timestamp: number }
+  | { type: 'state:settings'; settings: Partial<ProjectSettings>; senderId: string }
+  | { type: 'state:surface'; surface: Surface; senderId: string }
+  | { type: 'cmd:trigger-cue'; cueId: string; senderId: string }
+  | { type: 'cmd:blackout'; value: boolean; senderId: string }
+  | { type: 'cmd:ping'; ts: number; senderId: string }
+  | { type: 'cmd:pong'; ts: number; senderId: string };
