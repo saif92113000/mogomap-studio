@@ -25,10 +25,12 @@ win:
     - target: portable
       arch:
         - x64
-  artifactName: MoGoMap-Studio-${version}-${arch}-${target}.${ext}
   icon: build/icon.ico
 nsis:
+  artifactName: MoGoMap-Studio-Setup-${version}-${arch}.${ext}
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+portable:
+  artifactName: MoGoMap-Studio-Portable-${version}-${arch}.${ext}
