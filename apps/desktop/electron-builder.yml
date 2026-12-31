@@ -1,6 +1,7 @@
 appId: com.mogomap.studio
 productName: MoGoMap Studio
 copyright: Copyright © 2026 MoGoMap Studio
+electronVersion: "35.7.5"
 npmRebuild: false
 buildDependenciesFromSource: false
 directories:
