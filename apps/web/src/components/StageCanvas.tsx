@@ -27,6 +27,8 @@ import {
   Trash2,
   Undo2,
   X,
+  Youtube,
+  Play,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -61,6 +63,7 @@ interface StageCanvasProps {
   onInsertPolygonVertex: (surfaceId: string, edgeIndex: number, pt: Point) => void;
   onNudge: (dx: number, dy: number, wholeSurface: boolean) => void;
   onToggleSnap: () => void;
+  onCanvasTapBackground?: () => void;
   rendererRefExternal?: React.MutableRefObject<WebGL2Renderer | null>;
 }
 
@@ -103,6 +106,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   onInsertPolygonVertex,
   onNudge,
   onToggleSnap,
+  onCanvasTapBackground,
   rendererRefExternal,
 }) => {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -123,11 +127,34 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   const [nudgeWhole, setNudgeWhole] = useState(false);
   const [showNudge, setShowNudge] = useState(false);
   const [loupe, setLoupe] = useState<{ x: number; y: number; normX: number; normY: number } | null>(null);
+  const loupeRef = useRef<{ x: number; y: number; normX: number; normY: number } | null>(null);
+  loupeRef.current = loupe;
   const [paintColor, setPaintColor] = useState('#ffd25a');
   const [paintWidth, setPaintWidth] = useState(0.012);
+  const [interactiveYouTube, setInteractiveYouTube] = useState(false);
+  const [ytPlaySignal, setYtPlaySignal] = useState(0);
 
   const dragRef = useRef<DragState | null>(null);
+  const pendingDragRef = useRef<{ surfaceId: string; points: Point[] } | null>(null);
+  const dragRafRef = useRef<number | null>(null);
   const aspect = project.settings.resolution.width / Math.max(project.settings.resolution.height, 1);
+
+  const hasVisibleYouTube = project.surfaces.some((s) => {
+    if (!s.visible || s.type === 'mask' || !s.sourceId) return false;
+    const src = project.sources.find((x) => x.id === s.sourceId);
+    return Boolean(src && src.type === 'youtube' && src.youtubeVideoId);
+  });
+
+  useEffect(() => {
+    if (!hasVisibleYouTube && interactiveYouTube) {
+      setInteractiveYouTube(false);
+    }
+  }, [hasVisibleYouTube, interactiveYouTube]);
+
+  // Sync media elements only when sources actually change (not 60x/sec inside rAF!)
+  useEffect(() => {
+    mediaManager.syncSources(project.sources);
+  }, [mediaManager, project.sources]);
 
   // Fit 16:9 (or custom aspect) stage crisply inside viewport (0 padding in Live Align!)
   useEffect(() => {
@@ -135,7 +162,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     if (!el) return;
     const calc = () => {
       const rect = el.getBoundingClientRect();
-      const pad = liveAlignMode ? 0 : rect.width < 600 ? 12 : 34;
+      const pad = liveAlignMode ? 0 : rect.width < 600 ? 10 : 30;
       const availW = Math.max(120, rect.width - pad * 2);
       const availH = Math.max(120, rect.height - pad * 2);
       let w = availW;
@@ -144,7 +171,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
         h = availH;
         w = h * aspect;
       }
-      setStageSize({ w, h });
+      setStageSize((prev) => (Math.abs(prev.w - w) < 0.5 && Math.abs(prev.h - h) < 0.5 ? prev : { w, h }));
     };
     calc();
     const ro = new ResizeObserver(calc);
@@ -165,14 +192,36 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     let frameCount = 0;
     let lastFpsTs = performance.now();
 
+    const drawLoupe = (src: HTMLCanvasElement) => {
+      const l = loupeRef.current;
+      const dst = loupeCanvasRef.current;
+      if (!l || !dst) return;
+      const ctx = dst.getContext('2d');
+      if (!ctx) return;
+      const lw = 112;
+      const lh = 112;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, lw, lh);
+      const cropW = src.width * 0.12;
+      const sx = l.normX * src.width - cropW * 0.5;
+      const sy = l.normY * src.height - cropW * 0.5;
+      ctx.drawImage(src, sx, sy, cropW, cropW, 0, 0, lw, lh);
+    };
+
     const loop = (now: number) => {
-      mediaManager.syncSources(projectRef.current.sources);
-      renderer.render(projectRef.current, audioMetricsRef.current, (id) => mediaManager.getElement(id));
-      frameCount++;
-      if (now - lastFpsTs >= 600) {
-        setFps(Math.round((frameCount * 1000) / (now - lastFpsTs)));
-        frameCount = 0;
-        lastFpsTs = now;
+      renderer.render(
+        projectRef.current,
+        audioMetricsRef.current,
+        (id) => mediaManager.getElement(id),
+        loupeRef.current ? drawLoupe : undefined,
+      );
+      if (projectRef.current.settings.showFps) {
+        frameCount++;
+        if (now - lastFpsTs >= 600) {
+          setFps(Math.round((frameCount * 1000) / (now - lastFpsTs)));
+          frameCount = 0;
+          lastFpsTs = now;
+        }
       }
       rafId = requestAnimationFrame(loop);
     };
@@ -180,31 +229,15 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
 
     return () => {
       cancelAnimationFrame(rafId);
+      if (dragRafRef.current) cancelAnimationFrame(dragRafRef.current);
       renderer.dispose();
       rendererRef.current = null;
       if (rendererRefExternal) rendererRefExternal.current = null;
     };
   }, [mediaManager, audioMetricsRef, rendererRefExternal]);
 
-  // Update touch magnifying loupe when dragging a corner handle on iPhone / touch
-  useEffect(() => {
-    if (!loupe || !loupeCanvasRef.current || !canvasRef.current) return;
-    const ctx = loupeCanvasRef.current.getContext('2d');
-    const src = canvasRef.current;
-    if (!ctx) return;
-    const lw = 112;
-    const lh = 112;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, lw, lh);
-    const cropW = src.width * 0.12;
-    const cropH = cropW;
-    const sx = loupe.normX * src.width - cropW * 0.5;
-    const sy = loupe.normY * src.height - cropH * 0.5;
-    ctx.drawImage(src, sx, sy, cropW, cropH, 0, 0, lw, lh);
-  }, [loupe]);
-
-  // Keep canvas backing buffer sharp (capped reasonably for mobile GPU speed)
-  const bufferW = Math.min(1920, Math.round(project.settings.resolution.width * (window.innerWidth <= 960 ? 0.666 : 0.75)));
+  // Keep canvas backing buffer sharp (capped reasonably for silky mobile GPU speed)
+  const bufferW = Math.min(1920, Math.round(project.settings.resolution.width * (window.innerWidth <= 960 ? 0.625 : 0.75)));
   const bufferH = Math.max(240, Math.round(bufferW / aspect));
 
   const clientToNorm = (clientX: number, clientY: number): Point => {
@@ -217,7 +250,20 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     };
   };
 
+  const scheduleDragPoints = (surfaceId: string, points: Point[]) => {
+    pendingDragRef.current = { surfaceId, points };
+    if (dragRafRef.current === null) {
+      dragRafRef.current = requestAnimationFrame(() => {
+        dragRafRef.current = null;
+        const pending = pendingDragRef.current;
+        pendingDragRef.current = null;
+        if (pending) onUpdatePoints(pending.surfaceId, pending.points);
+      });
+    }
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (interactiveYouTube) return;
     const norm = clientToNorm(e.clientX, e.clientY);
 
     // Freestyle Live Laser Paint mode (draw glowing neon strokes directly on your wall!)
@@ -295,6 +341,23 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
       }
     }
 
+    // 1b. Check edge-midpoint '+' handle hit on selected polygon / mask for 1-tap vertex split
+    if (selectedSurfaceId) {
+      const selSurf = project.surfaces.find((s) => s.id === selectedSurfaceId);
+      if (selSurf && selSurf.visible && !selSurf.locked && (selSurf.type === 'polygon' || selSurf.type === 'mask')) {
+        for (let i = 0; i < selSurf.points.length; i++) {
+          const a = selSurf.points[i];
+          const b = selSurf.points[(i + 1) % selSurf.points.length];
+          const mid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+          const dist = Math.hypot(norm.x - mid.x, (norm.y - mid.y) / aspect);
+          if (dist <= hitRadiusNorm * 0.85) {
+            onInsertPolygonVertex(selSurf.id, i, mid);
+            return;
+          }
+        }
+      }
+    }
+
     // 2. Check surface body hit for whole-surface drag
     for (const s of surfacesDesc) {
       if (!s.visible) continue;
@@ -316,8 +379,9 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
       }
     }
 
-    // 3. Background pan
+    // 3. Background tap (collapse mobile drawer if open) / pan when zoomed
     onSelectSurface(null);
+    onCanvasTapBackground?.();
     if (zoom > 1.01) {
       dragRef.current = {
         kind: 'pan',
@@ -360,19 +424,19 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
       const raw = clientToNorm(e.clientX, e.clientY);
       const snap = computePointSnap(
         raw,
-        project.surfaces,
+        projectRef.current.surfaces,
         drag.surfaceId,
         drag.vertexIndex,
         0.016,
-        project.settings.snapEnabled,
-        project.settings.snapToGrid,
-        project.settings.gridSize,
+        projectRef.current.settings.snapEnabled,
+        projectRef.current.settings.snapToGrid,
+        projectRef.current.settings.gridSize,
       );
       setGuides(snap.guides);
       const nextPts = drag.initialPoints.map((p, idx) =>
         idx === drag.vertexIndex ? { x: snap.point.x, y: snap.point.y } : p,
       );
-      onUpdatePoints(drag.surfaceId, nextPts);
+      scheduleDragPoints(drag.surfaceId, nextPts);
       if (drag.isTouch) {
         setLoupe({ x: e.clientX, y: e.clientY, normX: snap.point.x, normY: snap.point.y });
       }
@@ -383,11 +447,20 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
       const dx = (e.clientX - drag.startClientX) / Math.max(rect.width, 1);
       const dy = (e.clientY - drag.startClientY) / Math.max(rect.height, 1);
       const nextPts = drag.initialPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-      onUpdatePoints(drag.surfaceId, nextPts);
+      scheduleDragPoints(drag.surfaceId, nextPts);
     }
   };
 
   const handlePointerUp = () => {
+    if (dragRafRef.current !== null) {
+      cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
+    if (pendingDragRef.current) {
+      const pending = pendingDragRef.current;
+      pendingDragRef.current = null;
+      onUpdatePoints(pending.surfaceId, pending.points);
+    }
     if (dragRef.current?.kind === 'paint' && dragRef.current.initialPoints && paintSourceId) {
       const pts = dragRef.current.initialPoints;
       dragRef.current = null;
@@ -690,12 +763,18 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
         style={{
           width: stageSize.w,
           height: stageSize.h,
-          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-          cursor: drawMode ? 'crosshair' : 'default',
+          transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+          cursor: interactiveYouTube ? 'pointer' : drawMode ? 'crosshair' : 'default',
         }}
       >
         <canvas ref={canvasRef} className="stage-webgl" width={bufferW} height={bufferH} />
-        <YouTubeWarpLayer project={project} stageWidth={stageSize.w} stageHeight={stageSize.h} />
+        <YouTubeWarpLayer
+          project={project}
+          stageWidth={stageSize.w}
+          stageHeight={stageSize.h}
+          interactive={interactiveYouTube}
+          playSignal={ytPlaySignal}
+        />
 
         {/* Optional iPhone Camera Photo Tracing Backdrop (editor-only, never sent to projector!) */}
         {project.settings.traceImageUrl && (
@@ -753,7 +832,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
           )}
 
           {/* All Surface Wireframes & Handles */}
-          {[...project.surfaces].sort((a, b) => a.zIndex - b.zIndex).map(renderSurfaceOverlay)}
+          {!interactiveYouTube && [...project.surfaces].sort((a, b) => a.zIndex - b.zIndex).map(renderSurfaceOverlay)}
 
           {/* Draft Freestyle Polygon or Live Laser Paint Stroke */}
           {paintSourceId && draftPoints.length > 0 && (
@@ -823,6 +902,28 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
 
       {/* Bottom Stage Controls Pill */}
       <div className="stage-hud-bar" onPointerDown={(e) => e.stopPropagation()}>
+        {hasVisibleYouTube && (
+          <>
+            <button
+              type="button"
+              className="btn btn-xs"
+              style={{ borderColor: 'rgba(255,77,77,0.45)', color: '#ff7070' }}
+              onClick={() => setYtPlaySignal((n) => n + 1)}
+              title="Trigger YouTube play"
+            >
+              <Play size={11} /> YT Play
+            </button>
+            <button
+              type="button"
+              className={`btn btn-xs ${interactiveYouTube ? 'btn-active' : 'btn-ghost'}`}
+              onClick={() => setInteractiveYouTube((v) => !v)}
+              title="Tap directly inside YouTube player (Play, Unmute, Quality) — tap again to drag corners"
+            >
+              <Youtube size={12} style={{ color: '#ff4d4d' }} />
+              {interactiveYouTube ? 'Done' : 'Control YT'}
+            </button>
+          </>
+        )}
         <button
           type="button"
           className={`btn btn-xs ${project.settings.snapEnabled ? 'btn-active-cyan' : 'btn-ghost'}`}

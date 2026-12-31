@@ -231,7 +231,7 @@ export interface SnapResult {
 export interface ShaderDefinition {
   id: string;
   name: string;
-  category: 'Ambient' | 'Geometric' | 'Laser Filter' | 'Audio' | 'Nature' | 'Texture';
+  category: 'Ambient' | 'Geometric' | 'Laser Filter' | 'Audio' | 'Nature' | 'Texture' | 'Party';
   description: string;
   defaultColorA: string;
   defaultColorB: string;
@@ -243,7 +243,7 @@ export interface ShaderDefinition {
 export interface MappingTemplate {
   id: string;
   name: string;
-  category: 'Home' | 'Architectural' | 'Event' | 'Calibration';
+  category: 'Home' | 'Architectural' | 'Event' | 'Creative' | 'Calibration';
   description: string;
   tags: string[];
   createProject: (base?: Partial<ProjectSettings>) => {

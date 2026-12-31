@@ -84,23 +84,25 @@
 - **Live Dark Wall Alignment (`Align` / `A`)** — hides all studio panels on a 100% pure black screen with glowing circular handles + Nudge D-Pad so you can map directly onto your wall in a dark room, then tap **Lock &amp; Present**!
 - **iPhone 16 Pro Max Touch Ergonomics** — **2.5× Touch Magnifying Loupe** above your fingertip, extra-large `28px` touch handles, floating **Nudge D-Pad**, smart **Snapping**, **Solo (`S`)**, and **50-step Undo/Redo**.
 
-### Visual Sources, YouTube, Colors &amp; 20 Live GPU Shaders/Textures
-- **20 Built-In Real-Time GPU Shaders &amp; Architectural Textures** (filterable by category, 0 external downloads):
-  - **Architectural &amp; VJ Textures (6)**: *Neon Bricks*, *Gold Marble*, *Laser Scanlines*, *Stained Glass*, *Holo Voronoi*, *Optical Spiral*
-  - **MoGo 4 Laser &amp; NYE Specials (5)**: *NYE Fireworks*, *Gold Champagne*, *Solar Sunset*, *Lunar Eclipse*, *Water Ripple*
-  - **Pro Visuals (9)**: *Aurora Laser*, *Neon Tunnel*, *Liquid Plasma*, *Cyber Grid*, *Starfield Drift*, *Ember Hearth*, *Audio Pulse*, *Geometric Kaleido*, *Rain on Glass*
-- **Perspective-Warped YouTube Video Surfaces** — paste any `youtube.com` or `youtu.be` URL and warp it in exact 3D perspective onto any Quad, Circle, Triangle, or Polygon using `matrix3d` homography! *(Strict 11-character YouTube video ID allowlist via `youtube-nocookie.com`.)*
+### Visual Sources, YouTube 4K, Colors &amp; 32 Live GPU Visuals/Textures
+- **32 Built-In Real-Time GPU Shaders &amp; Architectural Textures** (filterable across 7 categories, 0 external downloads):
+  - **Party &amp; NYE (4)**: *Synthwave Horizon*, *Club Laser Beams*, *Golden Confetti*, *NYE Fireworks*
+  - **Architectural &amp; VJ Textures (9)**: *Neon Bricks*, *Gold Marble*, *Laser Scanlines*, *Stained Glass*, *Holo Voronoi*, *Optical Spiral*, *Molten Obsidian*, *Crystal Facets*, *3D Optical Cubes*
+  - **MoGo 4 Laser Specials (4)**: *Gold Champagne*, *Solar Sunset*, *Lunar Eclipse*, *Water Ripple*
+  - **Audio Reactive (3)**: *Audio Pulse*, *Tesla Lightning*, *Soundwave Ribbons*
+  - **Ambient, Geometric &amp; Nature (12)**: *Aurora Laser*, *Cosmic Nebula*, *Neon Tunnel*, *Liquid Plasma*, *Cyber Grid*, *Cyber Matrix Rain*, *Starfield Drift*, *Ember Hearth*, *Geometric Kaleido*, *Rain on Glass*, *Sakura Night Mist*, *Bioluminescent Reef*
+- **Perspective-Warped YouTube 4K Video Surfaces** — paste any YouTube URL (standard, `youtu.be`, Shorts, Live, Music, or copied iPhone share text) **or tap 6 built-in 4K VJ presets** (*4K Fireworks*, *Cozy Fireplace 60fps*, *Neon Sci-Fi Tunnel*, *Abstract Neon Loop*, *Northern Lights*, *2027 Global Fireworks*) and warp it in exact 3D perspective onto any Quad, Circle, Triangle, or Polygon using `matrix3d` homography! Includes 1-tap **YT Play** &amp; **Control YT** interactive mode for iPhone Safari play/unmute/quality controls.
 - **Local &amp; Remote Media**: Upload **Videos** (loop, mute, pause, speed; persisted in IndexedDB), **Photos**, **Direct `.mp4`/`.png` URLs**, **Live Camera** (`getUserMedia`), **Desktop Screen / Browser Tab Capture** (`getDisplayMedia`), **Solid &amp; 2-Color Gradients** (with angle control), and **Calibration Test Patterns**.
 - **NYE 2027 Live Countdown &amp; Custom Text Banners** — counts down in your device's local timezone and bursts into animated confetti + `"HAPPY NEW YEAR 2027"` at midnight, complete with a **Test 10s Drop** rehearsal button!
 - **Live GLSL Shader Editor** — write and hot-compile custom GLSL ES 3.00 fragment shaders with live error reporting.
 
-### Effects, Templates &amp; Live Show Control
+### Effects, 21 Ready-Made Templates &amp; Live Show Control
 - **GPU Laser Edge Trim FX** — crisp animated chasing neon/laser outline along any mapped surface perimeter (looks stunning on the MoGo 4 Laser's triple-laser optics!).
-- **1-Tap Scene Color Palettes** (*NYE Gold*, *Laser Cyber*, *Aurora*, *Solar Ember*, *Lunar Ice*, *Pure Laser*) for single surface or whole-scene re-theming.
-- **11 Curated One-Tap Templates**: *New Year's Eve 2027 Show (with 4 live cues)*, *Blank Freestyle Canvas (Start from Scratch)*, *3D Isometric Cube / Box*, *Living Room Art Gallery*, *Doorway &amp; Arch Portal*, *Fake Rainy Window*, *Ceiling Planetarium*, *Cabinet &amp; Shelf Cubes (3×2)*, *TV / Monitor Halo Cutout*, *Curved Wall / Pillar Mesh (4×4)*, and *MoGo 4 Laser Calibration Rig*.
-- **Cue Deck &amp; Auto-Pilot** — smooth eased crossfades between scenes while keeping your wall warp locked.
+- **10 One-Tap Scene Color Palettes** (*NYE Gold*, *Laser Cyber*, *Aurora*, *Solar Ember*, *Neon Rose*, *Emerald Zen*, *Deep Ocean*, *Royal Dusk*, *Lunar Ice*, *Pure Laser*) for single surface or whole-scene re-theming.
+- **21 Curated One-Tap Templates** (filterable by *Event*, *Home*, *Architectural*, *Creative*, *Calibration*): *New Year's Eve 2027 Show (4 cues)*, *Blank Freestyle Canvas*, *YouTube Cinema &amp; Laser Halo*, *Cyberpunk DJ Booth &amp; Stage (3 cues)*, *Cozy Fireplace &amp; Mantel Wall*, *3D Floating Hologram Prism*, *Cathedral Stained Glass Wall*, *Ceiling Nebula &amp; Sakura Chill (3 cues)*, *Synthwave 80s Arcade Wall*, *Festival Mirror Triptych*, *Memory Wall Collage (5 Frames)*, *VIP Lounge &amp; Neon Bar Sign (2 cues)*, *3D Isometric Cube / Box*, *Living Room Art Gallery*, *Doorway &amp; Arch Portal*, *Fake Rainy Window*, *Ceiling Planetarium*, *Cabinet &amp; Shelf Cubes (3×2)*, *TV / Monitor Halo Cutout*, *Curved Wall / Pillar Mesh (4×4)*, and *MoGo 4 Laser Calibration Rig*.
+- **Cue Deck &amp; 1-Tap Auto-Show** — smooth eased crossfades between scenes while keeping your wall warp locked, plus a 1-tap **Auto** button in the mobile quick bar.
 - **Dual Beat-Sync Engine**: Live **Microphone FFT** (`Mic`) + offline **Tap-BPM Tempo Clock** (works 100% over LAN HTTP without needing mic permissions!).
-- **Hold-to-Flash Blinder (`Flash` / `Spacebar`)**, **Master Blackout (`B`)**, and **Freeze Frame**.
+- **Hold-to-Flash Blinder (`Flash` / `Spacebar`)**, **Master Blackout (`B`)**, **Freeze Frame**, and **Easy Quick Controls** (Projector Brightness, Mirror H, Flip V).
 - **XGIMI MoGo 4 Laser Optics Profile**: Native `1920×1080` preset, **BT.2020 Triple-Laser Vivid Boost**, and **DLP Black Floor Clamp** (kills faint grey projector spill outside mapped shapes).
 
 ---

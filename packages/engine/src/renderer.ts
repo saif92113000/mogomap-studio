@@ -41,18 +41,31 @@ export interface CompileResult {
   error?: string;
 }
 
+interface CachedGeometry {
+  key: string;
+  positions: Float32Array;
+  uvs: Float32Array;
+  indices: Uint16Array;
+  useHomography: boolean;
+  invH: Float32Array | null;
+}
+
 export class WebGL2Renderer {
   private canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext | null = null;
   private compositeProg: WebGLProgram | null = null;
   private maskProg: WebGLProgram | null = null;
   private shaderPrograms = new Map<string, WebGLProgram>();
+  private uniformCache = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  private geoCache = new Map<string, CachedGeometry>();
   private customShaderCache = new Map<string, { code: string; prog: WebGLProgram | null; error?: string }>();
   private quadVao: WebGLVertexArrayObject | null = null;
   private dynVao: WebGLVertexArrayObject | null = null;
   private dynPosBuf: WebGLBuffer | null = null;
   private dynUvBuf: WebGLBuffer | null = null;
   private dynIdxBuf: WebGLBuffer | null = null;
+  private fsPosBufData = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
+  private fsIdxBufData = new Uint16Array([0, 1, 2, 0, 2, 3]);
   private fboTargets = new Map<string, FboTarget>();
   private mediaTextures = new Map<string, WebGLTexture>();
   private solidTextures = new Map<string, { key: string; tex: WebGLTexture }>();
@@ -61,7 +74,7 @@ export class WebGL2Renderer {
   private startTime = performance.now();
   private frozenTime = 0;
   private wasFrozen = false;
-  private shaderRes = { w: 640, h: 360 };
+  private shaderRes = { w: 480, h: 270 };
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, options?: { highQualityShaders?: boolean }) {
@@ -76,13 +89,25 @@ export class WebGL2Renderer {
     return this.gl !== null;
   }
 
+  private getUni(prog: WebGLProgram, name: string): WebGLUniformLocation | null {
+    let map = this.uniformCache.get(prog);
+    if (!map) {
+      map = new Map();
+      this.uniformCache.set(prog, map);
+    }
+    if (map.has(name)) return map.get(name)!;
+    const loc = this.gl!.getUniformLocation(prog, name);
+    map.set(name, loc);
+    return loc;
+  }
+
   private init(): void {
     const gl = this.canvas.getContext('webgl2', {
       alpha: false,
       antialias: true,
       premultipliedAlpha: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     if (!gl) {
       console.warn('MoGoMap: WebGL2 not available');
@@ -278,10 +303,18 @@ export class WebGL2Renderer {
     timeSec: number,
     audio: AudioMetrics,
     getMediaEl?: MediaElementLookup,
+    frameShaderCache?: Map<string, { tex: WebGLTexture; invertV: boolean }>,
   ): { tex: WebGLTexture; invertV: boolean } | null {
     const gl = this.gl!;
 
     if (source.type === 'shader') {
+      const colA = surface.fx.colorA || source.color || '#ff6b2b';
+      const colB = surface.fx.colorB || source.colorB || '#22d3ee';
+      const react = surface.fx.audioReactive ? surface.fx.audioAmount : 0;
+      const dedupKey = `${source.id}|${source.shaderId ?? ''}|${colA}|${colB}|${surface.fx.speed.toFixed(2)}|${surface.fx.scale.toFixed(2)}|${react.toFixed(2)}`;
+      const reused = frameShaderCache?.get(dedupKey);
+      if (reused) return reused;
+
       const fboKey = `shader_${surface.id}`;
       const target = this.getOrCreateFbo(fboKey, this.shaderRes.w, this.shaderRes.h);
       const prog = source.customGlsl
@@ -295,24 +328,25 @@ export class WebGL2Renderer {
       gl.useProgram(prog);
       gl.bindVertexArray(this.quadVao);
 
-      const cA = hexToRgb(surface.fx.colorA || source.color || '#ff6b2b');
-      const cB = hexToRgb(surface.fx.colorB || source.colorB || '#22d3ee');
-      const react = surface.fx.audioReactive ? surface.fx.audioAmount : 0;
+      const cA = hexToRgb(colA);
+      const cB = hexToRgb(colB);
 
-      gl.uniform1f(gl.getUniformLocation(prog, 'uTime'), timeSec);
-      gl.uniform2f(gl.getUniformLocation(prog, 'uResolution'), target.width, target.height);
-      gl.uniform3f(gl.getUniformLocation(prog, 'uColorA'), cA[0], cA[1], cA[2]);
-      gl.uniform3f(gl.getUniformLocation(prog, 'uColorB'), cB[0], cB[1], cB[2]);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uSpeed'), surface.fx.speed);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uScale'), surface.fx.scale);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uBass'), audio.bass * react);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uMid'), audio.mid * react);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uHigh'), audio.high * react);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uBeat'), audio.beat * react);
+      gl.uniform1f(this.getUni(prog, 'uTime'), timeSec);
+      gl.uniform2f(this.getUni(prog, 'uResolution'), target.width, target.height);
+      gl.uniform3f(this.getUni(prog, 'uColorA'), cA[0], cA[1], cA[2]);
+      gl.uniform3f(this.getUni(prog, 'uColorB'), cB[0], cB[1], cB[2]);
+      gl.uniform1f(this.getUni(prog, 'uSpeed'), surface.fx.speed);
+      gl.uniform1f(this.getUni(prog, 'uScale'), surface.fx.scale);
+      gl.uniform1f(this.getUni(prog, 'uBass'), audio.bass * react);
+      gl.uniform1f(this.getUni(prog, 'uMid'), audio.mid * react);
+      gl.uniform1f(this.getUni(prog, 'uHigh'), audio.high * react);
+      gl.uniform1f(this.getUni(prog, 'uBeat'), audio.beat * react);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      return { tex: target.tex, invertV: false };
+      const result = { tex: target.tex, invertV: false };
+      frameShaderCache?.set(dedupKey, result);
+      return result;
     }
 
     if (source.type === 'color') {
@@ -490,101 +524,124 @@ export class WebGL2Renderer {
 
   private uploadSurfaceGeometry(surface: Surface): { indexCount: number; useHomography: boolean; invH: Float32Array | null } {
     const gl = this.gl!;
-    let positions: number[] = [];
-    let uvs: number[] = [];
-    let indices: number[] = [];
-    let useHomography = false;
-    let invH: Float32Array | null = null;
+    let ptsKey = `${surface.type}|${surface.meshCols}x${surface.meshRows}|${surface.smoothMesh !== false ? 1 : 0}|${surface.smoothPolygon ? 1 : 0}|`;
+    for (let i = 0; i < surface.points.length; i++) {
+      ptsKey += `${surface.points[i].x.toFixed(4)},${surface.points[i].y.toFixed(4)};`;
+    }
 
-    if ((surface.type === 'quad' || surface.type === 'circle') && surface.points.length >= 4) {
-      const pts = surface.points.slice(0, 4);
-      const invMat = computeInverseHomography(pts);
-      if (invMat) {
-        useHomography = true;
-        invH = mat3ToGlColumnMajor(invMat);
-      }
-      positions = [
-        pts[0].x, pts[0].y,
-        pts[1].x, pts[1].y,
-        pts[2].x, pts[2].y,
-        pts[3].x, pts[3].y,
-      ];
-      uvs = [0, 0, 1, 0, 1, 1, 0, 1];
-      indices = [0, 1, 2, 0, 2, 3];
-    } else if (surface.type === 'triangle' && surface.points.length >= 3) {
-      const pts = surface.points.slice(0, 3);
-      positions = [pts[0].x, pts[0].y, pts[1].x, pts[1].y, pts[2].x, pts[2].y];
-      uvs = [0.5, 0, 1, 1, 0, 1];
-      indices = [0, 1, 2];
-    } else if (surface.type === 'mesh') {
-      const cols = Math.max(1, surface.meshCols);
-      const rows = Math.max(1, surface.meshRows);
-      const expected = (cols + 1) * (rows + 1);
-      if (surface.points.length >= expected) {
-        if (surface.smoothMesh !== false) {
-          const tess = tessellateSmoothMesh(surface.points, cols, rows, 4);
-          positions = tess.positions;
-          uvs = tess.uvs;
-          indices = tess.indices;
-        } else {
-          for (let r = 0; r <= rows; r++) {
-            for (let c = 0; c <= cols; c++) {
-              const p = surface.points[r * (cols + 1) + c];
-              positions.push(p.x, p.y);
-              uvs.push(c / cols, r / rows);
+    let cached = this.geoCache.get(surface.id);
+    if (!cached || cached.key !== ptsKey) {
+      let positions: number[] = [];
+      let uvs: number[] = [];
+      let indices: number[] = [];
+      let useHomography = false;
+      let invH: Float32Array | null = null;
+
+      if ((surface.type === 'quad' || surface.type === 'circle') && surface.points.length >= 4) {
+        const pts = surface.points.slice(0, 4);
+        const invMat = computeInverseHomography(pts);
+        if (invMat) {
+          useHomography = true;
+          invH = mat3ToGlColumnMajor(invMat);
+        }
+        positions = [
+          pts[0].x, pts[0].y,
+          pts[1].x, pts[1].y,
+          pts[2].x, pts[2].y,
+          pts[3].x, pts[3].y,
+        ];
+        uvs = [0, 0, 1, 0, 1, 1, 0, 1];
+        indices = [0, 1, 2, 0, 2, 3];
+      } else if (surface.type === 'triangle' && surface.points.length >= 3) {
+        const pts = surface.points.slice(0, 3);
+        positions = [pts[0].x, pts[0].y, pts[1].x, pts[1].y, pts[2].x, pts[2].y];
+        uvs = [0.5, 0, 1, 1, 0, 1];
+        indices = [0, 1, 2];
+      } else if (surface.type === 'mesh') {
+        const cols = Math.max(1, surface.meshCols);
+        const rows = Math.max(1, surface.meshRows);
+        const expected = (cols + 1) * (rows + 1);
+        if (surface.points.length >= expected) {
+          if (surface.smoothMesh !== false) {
+            const tess = tessellateSmoothMesh(surface.points, cols, rows, 4);
+            positions = tess.positions;
+            uvs = tess.uvs;
+            indices = tess.indices;
+          } else {
+            for (let r = 0; r <= rows; r++) {
+              for (let c = 0; c <= cols; c++) {
+                const p = surface.points[r * (cols + 1) + c];
+                positions.push(p.x, p.y);
+                uvs.push(c / cols, r / rows);
+              }
             }
-          }
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const i00 = r * (cols + 1) + c;
-              const i10 = i00 + 1;
-              const i01 = i00 + cols + 1;
-              const i11 = i01 + 1;
-              indices.push(i00, i10, i11, i00, i11, i01);
+            for (let r = 0; r < rows; r++) {
+              for (let c = 0; c < cols; c++) {
+                const i00 = r * (cols + 1) + c;
+                const i10 = i00 + 1;
+                const i01 = i00 + cols + 1;
+                const i11 = i01 + 1;
+                indices.push(i00, i10, i11, i00, i11, i01);
+              }
             }
           }
         }
+      } else if (surface.type === 'polygon' && surface.points.length >= 3) {
+        const polyPts = surface.smoothPolygon ? smoothClosedPolygon(surface.points, 2) : surface.points;
+        const b = getBounds(polyPts);
+        for (const p of polyPts) {
+          positions.push(p.x, p.y);
+          uvs.push((p.x - b.minX) / b.width, (p.y - b.minY) / b.height);
+        }
+        indices = triangulatePolygon(polyPts);
       }
-    } else if (surface.type === 'polygon' && surface.points.length >= 3) {
-      const polyPts = surface.smoothPolygon ? smoothClosedPolygon(surface.points, 2) : surface.points;
-      const b = getBounds(polyPts);
-      for (const p of polyPts) {
-        positions.push(p.x, p.y);
-        uvs.push((p.x - b.minX) / b.width, (p.y - b.minY) / b.height);
-      }
-      indices = triangulatePolygon(polyPts);
+
+      cached = {
+        key: ptsKey,
+        positions: new Float32Array(positions),
+        uvs: new Float32Array(uvs),
+        indices: new Uint16Array(indices),
+        useHomography,
+        invH,
+      };
+      this.geoCache.set(surface.id, cached);
     }
 
     gl.bindVertexArray(this.dynVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dynPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, cached.positions, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dynUvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uvs), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, cached.uvs, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.dynIdxBuf);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, cached.indices, gl.DYNAMIC_DRAW);
 
-    return { indexCount: indices.length, useHomography, invH };
+    return { indexCount: cached.indices.length, useHomography: cached.useHomography, invH: cached.invH };
   }
 
   private drawFullscreenQuad(tex: WebGLTexture, prog: WebGLProgram, opacity = 1): void {
     const gl = this.gl!;
     gl.bindVertexArray(this.dynVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dynPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, this.fsPosBufData, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dynUvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, this.fsPosBufData, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.dynIdxBuf);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.fsIdxBufData, gl.DYNAMIC_DRAW);
 
     gl.useProgram(prog);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uMaskTex'), 0);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uOpacity'), opacity);
+    gl.uniform1i(this.getUni(prog, 'uMaskTex'), 0);
+    gl.uniform1f(this.getUni(prog, 'uOpacity'), opacity);
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
   }
 
-  render(project: Project, audio: AudioMetrics, getMediaEl?: MediaElementLookup): void {
+  render(
+    project: Project,
+    audio: AudioMetrics,
+    getMediaEl?: MediaElementLookup,
+    onPostRender?: (canvas: HTMLCanvasElement) => void,
+  ): void {
     const gl = this.gl;
     if (!gl || !this.compositeProg || !this.maskProg || this.disposed) return;
 
@@ -607,12 +664,14 @@ export class WebGL2Renderer {
     if (project.settings.blackout) {
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      onPostRender?.(this.canvas);
       return;
     }
 
     if (project.settings.masterFlash) {
       gl.clearColor(1.0, 0.96, 0.86, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      onPostRender?.(this.canvas);
       return;
     }
 
@@ -629,6 +688,7 @@ export class WebGL2Renderer {
         cache.lastKey = project.settings.outputTestPattern;
       }
       this.drawSimpleQuad(cache.tex, true);
+      onPostRender?.(this.canvas);
       return;
     }
 
@@ -637,14 +697,15 @@ export class WebGL2Renderer {
     const sorted = [...project.surfaces].sort((a, b) => a.zIndex - b.zIndex);
     const sourceMap = new Map<string, Source>(project.sources.map((s) => [s.id, s]));
 
-    // Prepare source textures before main compositing so FBO switches don't clobber viewport
+    // Prepare source textures before main compositing (with frame-level shader FBO dedup!)
     const prepared = new Map<string, { tex: WebGLTexture; invertV: boolean }>();
+    const frameShaderCache = new Map<string, { tex: WebGLTexture; invertV: boolean }>();
     for (const surface of sorted) {
       if (!surface.visible || surface.type === 'mask' || !surface.sourceId) continue;
       if (hasSolo && surface.id !== soloId) continue;
       const src = sourceMap.get(surface.sourceId);
       if (!src) continue;
-      const res = this.resolveSourceTexture(src, surface, t, audio, getMediaEl);
+      const res = this.resolveSourceTexture(src, surface, t, audio, getMediaEl, frameShaderCache);
       if (res) prepared.set(surface.id, res);
     }
 
@@ -697,39 +758,40 @@ export class WebGL2Renderer {
       const bCol = hexToRgb(border?.color || '#ffd25a');
       const borderBeatBoost = fx.audioReactive ? 1 + audio.beat * 0.45 * fx.audioAmount : 1;
 
-      gl.uniform1i(gl.getUniformLocation(prog, 'uTex'), 0);
-      gl.uniform1i(gl.getUniformLocation(prog, 'uUseHomography'), geo.useHomography ? 1 : 0);
+      gl.uniform1i(this.getUni(prog, 'uTex'), 0);
+      gl.uniform1i(this.getUni(prog, 'uUseHomography'), geo.useHomography ? 1 : 0);
       if (geo.invH) {
-        gl.uniformMatrix3fv(gl.getUniformLocation(prog, 'uInvHomography'), false, geo.invH);
+        gl.uniformMatrix3fv(this.getUni(prog, 'uInvHomography'), false, geo.invH);
       }
-      gl.uniform1i(gl.getUniformLocation(prog, 'uIsCircle'), surface.type === 'circle' ? 1 : 0);
-      gl.uniform1i(gl.getUniformLocation(prog, 'uFlipX'), fx.flipX ? 1 : 0);
-      gl.uniform1i(gl.getUniformLocation(prog, 'uFlipY'), fx.flipY ? 1 : 0);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uRotation'), (fx.rotation * Math.PI) / 180);
-      gl.uniform4f(gl.getUniformLocation(prog, 'uCrop'), fx.crop.x, fx.crop.y, fx.crop.w, fx.crop.h);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uOpacity'), fx.opacity);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uBrightness'), fx.brightness);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uContrast'), fx.contrast);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uSaturation'), fx.saturation);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uHue'), (fx.hue * Math.PI) / 180);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uGamma'), fx.gamma);
-      gl.uniform4f(gl.getUniformLocation(prog, 'uFeather'), fx.feather.top, fx.feather.right, fx.feather.bottom, fx.feather.left);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uFeatherGamma'), fx.feather.gamma);
-      gl.uniform1i(gl.getUniformLocation(prog, 'uBt2020Boost'), project.settings.bt2020Boost ? 1 : 0);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uBlackFloor'), project.settings.blackFloorClamp);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uMasterBrightness'), project.settings.masterBrightness);
-      gl.uniform1i(gl.getUniformLocation(prog, 'uInvertV'), texInfo.invertV ? 1 : 0);
-      gl.uniform1i(gl.getUniformLocation(prog, 'uBorderEnabled'), border?.enabled ? 1 : 0);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uBorderWidth'), border?.width ?? 0.016);
-      gl.uniform3f(gl.getUniformLocation(prog, 'uBorderColor'), bCol[0], bCol[1], bCol[2]);
-      gl.uniform1i(gl.getUniformLocation(prog, 'uBorderAnimated'), border?.animated ? 1 : 0);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uBorderIntensity'), (border?.intensity ?? 1.15) * borderBeatBoost);
-      gl.uniform1f(gl.getUniformLocation(prog, 'uTime'), t);
+      gl.uniform1i(this.getUni(prog, 'uIsCircle'), surface.type === 'circle' ? 1 : 0);
+      gl.uniform1i(this.getUni(prog, 'uFlipX'), fx.flipX ? 1 : 0);
+      gl.uniform1i(this.getUni(prog, 'uFlipY'), fx.flipY ? 1 : 0);
+      gl.uniform1f(this.getUni(prog, 'uRotation'), (fx.rotation * Math.PI) / 180);
+      gl.uniform4f(this.getUni(prog, 'uCrop'), fx.crop.x, fx.crop.y, fx.crop.w, fx.crop.h);
+      gl.uniform1f(this.getUni(prog, 'uOpacity'), fx.opacity);
+      gl.uniform1f(this.getUni(prog, 'uBrightness'), fx.brightness);
+      gl.uniform1f(this.getUni(prog, 'uContrast'), fx.contrast);
+      gl.uniform1f(this.getUni(prog, 'uSaturation'), fx.saturation);
+      gl.uniform1f(this.getUni(prog, 'uHue'), (fx.hue * Math.PI) / 180);
+      gl.uniform1f(this.getUni(prog, 'uGamma'), fx.gamma);
+      gl.uniform4f(this.getUni(prog, 'uFeather'), fx.feather.top, fx.feather.right, fx.feather.bottom, fx.feather.left);
+      gl.uniform1f(this.getUni(prog, 'uFeatherGamma'), fx.feather.gamma);
+      gl.uniform1i(this.getUni(prog, 'uBt2020Boost'), project.settings.bt2020Boost ? 1 : 0);
+      gl.uniform1f(this.getUni(prog, 'uBlackFloor'), project.settings.blackFloorClamp);
+      gl.uniform1f(this.getUni(prog, 'uMasterBrightness'), project.settings.masterBrightness);
+      gl.uniform1i(this.getUni(prog, 'uInvertV'), texInfo.invertV ? 1 : 0);
+      gl.uniform1i(this.getUni(prog, 'uBorderEnabled'), border?.enabled ? 1 : 0);
+      gl.uniform1f(this.getUni(prog, 'uBorderWidth'), border?.width ?? 0.016);
+      gl.uniform3f(this.getUni(prog, 'uBorderColor'), bCol[0], bCol[1], bCol[2]);
+      gl.uniform1i(this.getUni(prog, 'uBorderAnimated'), border?.animated ? 1 : 0);
+      gl.uniform1f(this.getUni(prog, 'uBorderIntensity'), (border?.intensity ?? 1.15) * borderBeatBoost);
+      gl.uniform1f(this.getUni(prog, 'uTime'), t);
 
       gl.drawElements(gl.TRIANGLES, geo.indexCount, gl.UNSIGNED_SHORT, 0);
     }
 
     gl.bindVertexArray(null);
+    onPostRender?.(this.canvas);
   }
 
   private drawSimpleQuad(tex: WebGLTexture, invertV: boolean): void {
@@ -739,34 +801,34 @@ export class WebGL2Renderer {
     gl.useProgram(prog);
     gl.bindVertexArray(this.dynVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dynPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, this.fsPosBufData, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dynUvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, this.fsPosBufData, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.dynIdxBuf);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.fsIdxBufData, gl.DYNAMIC_DRAW);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uTex'), 0);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uUseHomography'), 0);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uIsCircle'), 0);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uFlipX'), 0);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uFlipY'), 0);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uRotation'), 0);
-    gl.uniform4f(gl.getUniformLocation(prog, 'uCrop'), 0, 0, 1, 1);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uOpacity'), 1);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uBrightness'), 1);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uContrast'), 1);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uSaturation'), 1);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uHue'), 0);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uGamma'), 1);
-    gl.uniform4f(gl.getUniformLocation(prog, 'uFeather'), 0, 0, 0, 0);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uFeatherGamma'), 1);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uBt2020Boost'), 0);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uBlackFloor'), 0);
-    gl.uniform1f(gl.getUniformLocation(prog, 'uMasterBrightness'), 1);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uInvertV'), invertV ? 1 : 0);
-    gl.uniform1i(gl.getUniformLocation(prog, 'uBorderEnabled'), 0);
+    gl.uniform1i(this.getUni(prog, 'uTex'), 0);
+    gl.uniform1i(this.getUni(prog, 'uUseHomography'), 0);
+    gl.uniform1i(this.getUni(prog, 'uIsCircle'), 0);
+    gl.uniform1i(this.getUni(prog, 'uFlipX'), 0);
+    gl.uniform1i(this.getUni(prog, 'uFlipY'), 0);
+    gl.uniform1f(this.getUni(prog, 'uRotation'), 0);
+    gl.uniform4f(this.getUni(prog, 'uCrop'), 0, 0, 1, 1);
+    gl.uniform1f(this.getUni(prog, 'uOpacity'), 1);
+    gl.uniform1f(this.getUni(prog, 'uBrightness'), 1);
+    gl.uniform1f(this.getUni(prog, 'uContrast'), 1);
+    gl.uniform1f(this.getUni(prog, 'uSaturation'), 1);
+    gl.uniform1f(this.getUni(prog, 'uHue'), 0);
+    gl.uniform1f(this.getUni(prog, 'uGamma'), 1);
+    gl.uniform4f(this.getUni(prog, 'uFeather'), 0, 0, 0, 0);
+    gl.uniform1f(this.getUni(prog, 'uFeatherGamma'), 1);
+    gl.uniform1i(this.getUni(prog, 'uBt2020Boost'), 0);
+    gl.uniform1f(this.getUni(prog, 'uBlackFloor'), 0);
+    gl.uniform1f(this.getUni(prog, 'uMasterBrightness'), 1);
+    gl.uniform1i(this.getUni(prog, 'uInvertV'), invertV ? 1 : 0);
+    gl.uniform1i(this.getUni(prog, 'uBorderEnabled'), 0);
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
   }
 
@@ -783,6 +845,8 @@ export class WebGL2Renderer {
     this.mediaTextures.forEach((t) => gl.deleteTexture(t));
     this.canvasCaches.forEach((c) => gl.deleteTexture(c.tex));
     this.maskCaches.forEach((m) => gl.deleteTexture(m.tex));
+    this.uniformCache.clear();
+    this.geoCache.clear();
     if (this.compositeProg) gl.deleteProgram(this.compositeProg);
     if (this.maskProg) gl.deleteProgram(this.maskProg);
     this.gl = null;

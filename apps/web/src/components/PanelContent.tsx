@@ -6,8 +6,10 @@ import {
   MAPPING_TEMPLATES,
   SCENE_PALETTES,
   SHADER_LIBRARY,
+  YOUTUBE_VJ_PRESETS,
   uid,
   type BlendMode,
+  type MappingTemplate,
   type Project,
   type ShaderDefinition,
   type Source,
@@ -119,6 +121,7 @@ interface SharedProps {
   onToast: (msg: string) => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
+  openYouTubeNonce?: number;
 }
 
 /* ==================== 1. SURFACES & FREESTYLE DRAWING ==================== */
@@ -334,7 +337,7 @@ export const SurfacesView: React.FC<SharedProps> = ({
   );
 };
 
-/* ==================== 2. SOURCES, YOUTUBE, MEDIA & 20 GPU TEXTURES ==================== */
+/* ==================== 2. SOURCES, YOUTUBE, MEDIA & 32 GPU VISUALS ==================== */
 export const SourcesView: React.FC<SharedProps> = ({
   project,
   selectedSurface,
@@ -345,12 +348,20 @@ export const SourcesView: React.FC<SharedProps> = ({
   onUpdateSurface,
   mediaManager,
   onToast,
+  openYouTubeNonce = 0,
 }) => {
-  const [showYtBox, setShowYtBox] = useState(false);
+  const [showYtBox, setShowYtBox] = useState(openYouTubeNonce > 0);
   const [ytInput, setYtInput] = useState('');
   const [showUrlBox, setShowUrlBox] = useState(false);
   const [mediaUrlInput, setMediaUrlInput] = useState('');
   const [shaderFilter, setShaderFilter] = useState<'All' | ShaderDefinition['category']>('All');
+
+  useEffect(() => {
+    if (openYouTubeNonce > 0) {
+      setShowYtBox(true);
+      setShowUrlBox(false);
+    }
+  }, [openYouTubeNonce]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, kind: 'image' | 'video') => {
     const file = e.target.files?.[0];
@@ -375,16 +386,11 @@ export const SourcesView: React.FC<SharedProps> = ({
     e.target.value = '';
   };
 
-  const handleAddYouTube = () => {
-    const vid = extractYouTubeVideoId(ytInput);
-    if (!vid) {
-      onToast('Paste a valid YouTube link (youtube.com/watch?v=... or youtu.be/...)');
-      return;
-    }
+  const addYouTubeById = (vid: string, label?: string) => {
     onAddSource(
       {
         id: uid('src'),
-        name: `YouTube (${vid})`,
+        name: label ? `YouTube · ${label}` : `YouTube (${vid})`,
         type: 'youtube',
         youtubeVideoId: vid,
         muted: true,
@@ -394,7 +400,16 @@ export const SourcesView: React.FC<SharedProps> = ({
     );
     setYtInput('');
     setShowYtBox(false);
-    onToast('Perspective-warped YouTube surface added!');
+    onToast('YouTube mapped! Tap "YT Play" or "Control YT" below stage if iOS pauses.');
+  };
+
+  const handleAddYouTube = () => {
+    const vid = extractYouTubeVideoId(ytInput);
+    if (!vid) {
+      onToast('Paste any YouTube link (youtube.com/watch?v=..., youtu.be/..., or Shorts)');
+      return;
+    }
+    addYouTubeById(vid);
   };
 
   const handleAddMediaUrl = (kind: 'video' | 'image') => {
@@ -516,7 +531,7 @@ export const SourcesView: React.FC<SharedProps> = ({
           <button
             type="button"
             className="add-tile"
-            style={showYtBox ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined}
+            style={showYtBox ? { borderColor: '#ff4d4d', color: '#ff7070', background: 'rgba(255,77,77,0.12)' } : undefined}
             onClick={() => {
               setShowYtBox((v) => !v);
               setShowUrlBox(false);
@@ -557,17 +572,17 @@ export const SourcesView: React.FC<SharedProps> = ({
           </button>
         </div>
 
-        {/* Inline YouTube Perspective-Warp Box */}
+        {/* Inline YouTube Perspective-Warp Box + 1-Tap 4K VJ Presets */}
         {showYtBox && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 6, borderTop: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
-              Paste any YouTube URL — warped in exact 3D perspective onto your active surface!
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, paddingTop: 7, borderTop: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+              Paste any YouTube URL (or tap a ready-to-play 4K loop below). On iPhone, tap <strong>Control YT</strong> on the canvas to play/unmute!
             </div>
             <div style={{ display: 'flex', gap: 5 }}>
               <input
                 type="text"
                 className="input"
-                placeholder="https://youtube.com/watch?v=..."
+                placeholder="Paste YouTube link or Shorts URL..."
                 value={ytInput}
                 onChange={(e) => setYtInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAddYouTube()}
@@ -575,6 +590,19 @@ export const SourcesView: React.FC<SharedProps> = ({
               <button type="button" className="btn btn-sm btn-primary" onClick={handleAddYouTube}>
                 Add
               </button>
+            </div>
+            <div className="yt-preset-grid">
+              {YOUTUBE_VJ_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="yt-preset-chip"
+                  onClick={() => addYouTubeById(preset.id, preset.name)}
+                >
+                  <Youtube size={11} style={{ color: '#ff4d4d', flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{preset.name}</span>
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -619,7 +647,14 @@ export const SourcesView: React.FC<SharedProps> = ({
                 className={`list-item ${assigned ? 'selected' : ''}`}
                 onClick={() => {
                   if (selectedSurface && selectedSurface.type !== 'mask') {
-                    onUpdateSurface(selectedSurface.id, { sourceId: src.id }, true);
+                    onUpdateSurface(selectedSurface.id, { sourceId: src.id, visible: true }, true);
+                  } else {
+                    const topNonMask = [...project.surfaces]
+                      .sort((a, b) => b.zIndex - a.zIndex)
+                      .find((s) => s.type !== 'mask');
+                    if (topNonMask) {
+                      onUpdateSurface(topNonMask.id, { sourceId: src.id, visible: true }, true);
+                    }
                   }
                 }}
               >
@@ -644,6 +679,20 @@ export const SourcesView: React.FC<SharedProps> = ({
                   <div className="list-item-title">{src.name}</div>
                   <div className="list-item-meta">{src.type.toUpperCase()}</div>
                 </div>
+                {src.type === 'youtube' && (
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost"
+                    style={{ width: 22, padding: 0 }}
+                    title={src.muted !== false ? 'Unmute YouTube' : 'Mute YouTube'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUpdateSource(src.id, { muted: src.muted === false });
+                    }}
+                  >
+                    {src.muted !== false ? <VolumeX size={11} /> : <Volume2 size={11} style={{ color: 'var(--accent-gold)' }} />}
+                  </button>
+                )}
                 {src.type === 'video' && (
                   <button
                     type="button"
@@ -674,14 +723,16 @@ export const SourcesView: React.FC<SharedProps> = ({
         </div>
       </div>
 
-      {/* Built-in 20 Live GPU Shaders & Architectural Textures */}
+      {/* Built-in 32 Live GPU Visuals & Architectural Textures */}
       <div className="section-card">
         <div className="section-header">
-          <span>GPU Shaders &amp; Textures</span>
-          <span style={{ color: 'var(--accent-gold)' }}>{filteredShaders.length}/{SHADER_LIBRARY.length}</span>
+          <span>Live GPU Visuals &amp; Textures</span>
+          <span style={{ color: 'var(--accent-gold)', fontFamily: 'var(--font-mono)' }}>
+            {filteredShaders.length}/{SHADER_LIBRARY.length}
+          </span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          {(['All', 'Texture', 'Laser Filter', 'Ambient', 'Geometric', 'Audio', 'Nature'] as const).map((cat) => (
+          {(['All', 'Party', 'Texture', 'Laser Filter', 'Ambient', 'Geometric', 'Nature', 'Audio'] as const).map((cat) => (
             <button
               key={cat}
               type="button"
@@ -702,11 +753,8 @@ export const SourcesView: React.FC<SharedProps> = ({
                 type="button"
                 className={`shader-card ${isAct ? 'active' : ''}`}
                 onClick={() => {
-                  if (!selectedSurface || selectedSurface.type === 'mask') {
-                    onToast('Select a non-mask surface first');
-                    return;
-                  }
                   onAddShaderAndAssign(sh.id, sh.name, sh.defaultColorA, sh.defaultColorB);
+                  onToast(`Visual: ${sh.name}`);
                 }}
               >
                 <div
@@ -728,7 +776,7 @@ export const SourcesView: React.FC<SharedProps> = ({
   );
 };
 
-/* ==================== 3. TEMPLATES LIBRARY ==================== */
+/* ==================== 3. TEMPLATES LIBRARY (21 TEMPLATES) ==================== */
 export const TemplatesView: React.FC<SharedProps> = ({
   onLoadTemplate,
   onExportJson,
@@ -736,11 +784,35 @@ export const TemplatesView: React.FC<SharedProps> = ({
   onToast,
 }) => {
   const [keepGeo, setKeepGeo] = useState(false);
+  const [catFilter, setCatFilter] = useState<'All' | MappingTemplate['category']>('All');
+
+  const filteredTemplates =
+    catFilter === 'All'
+      ? MAPPING_TEMPLATES
+      : MAPPING_TEMPLATES.filter((t) => t.category === catFilter);
 
   return (
     <>
       <div className="section-card">
-        <div className="toggle-row">
+        <div className="section-header">
+          <span>21 Ready-Made Stages</span>
+          <span style={{ color: 'var(--accent-gold)', fontFamily: 'var(--font-mono)' }}>
+            {filteredTemplates.length}/{MAPPING_TEMPLATES.length}
+          </span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {(['All', 'Event', 'Home', 'Architectural', 'Creative', 'Calibration'] as const).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`btn btn-xs ${catFilter === cat ? 'btn-active' : 'btn-ghost'}`}
+              onClick={() => setCatFilter(cat)}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        <div className="toggle-row" style={{ paddingTop: 4, borderTop: '1px solid var(--border-subtle)' }}>
           <span>Keep my current warp shapes</span>
           <button
             type="button"
@@ -769,14 +841,14 @@ export const TemplatesView: React.FC<SharedProps> = ({
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {MAPPING_TEMPLATES.map((tpl) => (
+        {filteredTemplates.map((tpl) => (
           <button
             key={tpl.id}
             type="button"
             className="template-card"
             onClick={() => {
               onLoadTemplate(tpl.id, keepGeo);
-              onToast(`Loaded template: ${tpl.name}`);
+              onToast(`Loaded: ${tpl.name}`);
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
@@ -786,7 +858,7 @@ export const TemplatesView: React.FC<SharedProps> = ({
             <div className="template-desc">{tpl.description}</div>
             <div className="tag-row">
               {tpl.tags.map((t) => (
-                <span key={t} className={`tag ${tpl.id === 'nye-2027' ? 'tag-nye' : ''}`}>
+                <span key={t} className={`tag ${tpl.id === 'nye-2027' || t === 'YouTube' ? 'tag-nye' : ''}`}>
                   {t}
                 </span>
               ))}
@@ -1210,6 +1282,22 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
               Set
             </button>
           </div>
+          <div className="yt-preset-grid">
+            {YOUTUBE_VJ_PRESETS.slice(0, 4).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="yt-preset-chip"
+                onClick={() => {
+                  onUpdateSource(assignedSrc.id, { youtubeVideoId: preset.id, name: `YouTube · ${preset.name}` });
+                  onToast(`Switched to ${preset.name}`);
+                }}
+              >
+                <Youtube size={10} style={{ color: '#ff4d4d', flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{preset.name}</span>
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="btn btn-xs"
@@ -1414,6 +1502,62 @@ export const InspectorFxView: React.FC<SharedProps> = ({
 
   return (
     <>
+      {/* 1-Tap Easy Show Controls (Master Brightness, Mirror & Auto-Show) */}
+      <div className="section-card">
+        <div className="section-header">
+          <span>Easy Quick Controls</span>
+          <span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>
+            {Math.round(project.settings.masterBrightness * 100)}%
+          </span>
+        </div>
+        <div className="field">
+          <div className="field-row">
+            <span className="field-label">Projector Brightness</span>
+            <span className="field-value">{Math.round(project.settings.masterBrightness * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            className="slider"
+            min={0.15}
+            max={1.4}
+            step={0.05}
+            value={project.settings.masterBrightness}
+            onChange={(e) => onUpdateSettings({ masterBrightness: parseFloat(e.target.value) })}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 5 }}>
+          <button
+            type="button"
+            className={`btn btn-xs ${fx.flipX ? 'btn-active-cyan' : ''}`}
+            style={{ flex: 1 }}
+            onClick={() => onUpdateSurfaceFx(selectedSurface.id, { flipX: !fx.flipX }, true)}
+          >
+            Mirror H
+          </button>
+          <button
+            type="button"
+            className={`btn btn-xs ${fx.flipY ? 'btn-active-cyan' : ''}`}
+            style={{ flex: 1 }}
+            onClick={() => onUpdateSurfaceFx(selectedSurface.id, { flipY: !fx.flipY }, true)}
+          >
+            Flip V
+          </button>
+          <button
+            type="button"
+            className={`btn btn-xs ${project.settings.autoAdvanceCues ? 'btn-active' : ''}`}
+            style={{ flex: 1 }}
+            disabled={project.cues.length < 2}
+            onClick={() => {
+              const next = !project.settings.autoAdvanceCues;
+              onUpdateSettings({ autoAdvanceCues: next });
+              onToast(next ? `Auto-Show ON (cycles every ${project.settings.autoAdvanceSec}s)` : 'Auto-Show OFF');
+            }}
+          >
+            Auto Show
+          </button>
+        </div>
+      </div>
+
       {/* 1-Tap Scene Color Palettes */}
       <div className="section-card">
         <div className="section-header">

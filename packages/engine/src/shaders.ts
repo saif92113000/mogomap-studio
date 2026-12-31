@@ -671,15 +671,15 @@ void main() {
     if (mod(idx + fb, 3.0) < 0.9) tint = mix(tint, vec3(0.45, 0.92, 1.0), 0.6);
 
     float fade = pow(1.0 - age, 1.65) * smoothstep(0.0, 0.08, age);
-    for (int s = 0; s < 28; s++) {
+    for (int s = 0; s < 20; s++) {
       float fs = float(s);
-      float ang = (fs / 28.0) * 6.2831853 + hash21(vec2(fs, idx)) * 0.2;
+      float ang = (fs / 20.0) * 6.2831853 + hash21(vec2(fs, idx)) * 0.25;
       float speedMul = 0.65 + 0.55 * hash21(vec2(fs * 2.1, fb + idx));
       vec2 dir = vec2(cos(ang), sin(ang));
       vec2 sparkPos = center + dir * radius * speedMul - vec2(0.0, age * age * 0.16);
       float d = length(uv - sparkPos);
-      float spark = 0.0028 / max(d * d + 0.00018, 0.00018);
-      col += tint * spark * 0.028 * fade * (1.0 + uBeat * 0.5);
+      float spark = 0.0032 / max(d * d + 0.00018, 0.00018);
+      col += tint * spark * 0.032 * fade * (1.0 + uBeat * 0.5);
     }
     // Flash core on launch pop
     float pop = exp(-age * 16.0) * exp(-length(uv - center) * 9.0);
@@ -912,6 +912,398 @@ void main() {
   float ring = exp(-abs(fract(r * 5.0 * uScale - t * 0.25) - 0.5) * 18.0);
   vec3 col = mix(vec3(0.01), mix(uColorA, uColorB, clamp(r * 1.5, 0.0, 1.0)), band * 0.85);
   col += uColorB * ring * (0.65 + uBass * 0.6);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'synthwave',
+    name: 'Synthwave Horizon',
+    category: 'Party',
+    description: '80s retrowave neon sun, silhouette mountains & glowing perspective laser highway.',
+    defaultColorA: '#ff2e93',
+    defaultColorB: '#00e5ff',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * uSpeed;
+  float horizon = 0.48;
+  vec3 col = mix(vec3(0.03, 0.008, 0.07), uColorA * 0.35, smoothstep(0.98, horizon, uv.y));
+  // Stars
+  float star = pow(hash21(floor(uv * vec2(210.0, 118.0))), 26.0) * smoothstep(horizon + 0.08, 0.9, uv.y);
+  col += vec3(0.95, 0.92, 1.0) * star * 0.85;
+  // Striped retro sun
+  vec2 sp = vec2((uv.x - 0.5) * 1.75, uv.y - horizon - 0.16);
+  float sunD = length(sp);
+  float sunMask = smoothstep(0.245, 0.235, sunD);
+  float stripes = smoothstep(0.06, 0.14, fract(uv.y * 28.0 - t * 0.35) - (horizon + 0.22 - uv.y) * 1.6);
+  vec3 sunCol = mix(uColorA, vec3(1.0, 0.86, 0.32), clamp((uv.y - horizon) * 2.6, 0.0, 1.0));
+  col = mix(col, sunCol, sunMask * clamp(stripes + smoothstep(horizon + 0.18, horizon + 0.32, uv.y), 0.0, 1.0));
+  col += uColorA * exp(-sunD * 5.2) * (0.5 + uBass * 0.45);
+  // Mountain ridge silhouette
+  float ridge = horizon + 0.09 * fbm(vec2(uv.x * 5.5 + 1.2, 2.0)) * (0.35 + 0.65 * abs(uv.x - 0.5) * 2.0);
+  if (uv.y >= horizon && uv.y < ridge) {
+    float rim = exp(-(ridge - uv.y) * 65.0);
+    col = vec3(0.02, 0.008, 0.04) + uColorB * rim * 0.85;
+  }
+  // Receding neon highway grid
+  if (uv.y < horizon) {
+    float z = 0.18 / max(horizon - uv.y, 0.006);
+    float gx = abs(fract((uv.x - 0.5) * z * 2.6 * uScale) - 0.5);
+    float gz = abs(fract(z * 0.5 * uScale + t * 1.3) - 0.5);
+    float grid = smoothstep(0.042, 0.0, min(gx, gz));
+    float fade = smoothstep(0.0, 0.32, horizon - uv.y);
+    col = vec3(0.015, 0.006, 0.03) + mix(uColorB, uColorA, clamp(z * 0.07, 0.0, 1.0)) * grid * fade * (1.25 + uBass * 0.7);
+  }
+  col += mix(uColorA, uColorB, 0.4) * exp(-abs(uv.y - horizon) * 48.0) * (1.1 + uBeat * 0.7);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'discobeams',
+    name: 'Club Laser Beams',
+    category: 'Party',
+    description: 'Sweeping volumetric nightclub laser beams & atmospheric concert haze.',
+    defaultColorA: '#ff6b2b',
+    defaultColorB: '#22d3ee',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
+  float t = uTime * uSpeed;
+  vec3 col = vec3(0.008, 0.01, 0.018);
+  float haze = 0.55 + 0.45 * fbm(vUv * 3.5 + vec2(t * 0.15, -t * 0.1));
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    vec2 origin = vec2((fi / 5.0 - 0.5) * 1.4, 0.56);
+    vec2 d = p - origin;
+    float ang = atan(d.y, d.x);
+    float sweep = -1.5708 + sin(t * (0.9 + fi * 0.17) + fi * 1.3) * 0.78;
+    float beam = exp(-abs(ang - sweep) * (24.0 / max(uScale, 0.5))) * exp(-length(d) * 0.55);
+    float core = exp(-abs(ang - sweep) * 90.0) * exp(-length(d) * 0.4);
+    vec3 bc = mod(fi, 2.0) < 0.5 ? uColorA : uColorB;
+    col += bc * (beam * 0.75 * haze + core * 1.2) * (0.9 + uBass * 0.8 + uBeat * 0.5);
+  }
+  // Subtle stage floor reflection
+  col += mix(uColorA, uColorB, 0.5) * smoothstep(0.18, 0.0, vUv.y) * (0.28 + uBass * 0.35);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'confetti',
+    name: 'Golden Confetti',
+    category: 'Party',
+    description: 'Tumbling metallic celebration confetti & shimmering sparklers on pure black.',
+    defaultColorA: '#ffd25a',
+    defaultColorB: '#ff2e93',
+    defaultSpeed: 0.9,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 uv = (vUv - 0.5) * vec2(aspect, 1.0);
+  float t = uTime * uSpeed;
+  vec3 col = vec3(0.006, 0.005, 0.01);
+  for (int layer = 0; layer < 3; layer++) {
+    float fl = float(layer) + 1.0;
+    vec2 g = vec2(uv.x * (8.0 + fl * 4.0) * uScale, (uv.y + t * (0.22 + fl * 0.1)) * (7.0 + fl * 3.0) * uScale);
+    vec2 id = floor(g);
+    vec2 f = fract(g) - 0.5;
+    float rnd = hash21(id + fl * 23.1);
+    if (rnd > 0.56) {
+      float sway = sin(t * 2.2 + rnd * 40.0) * 0.24;
+      vec2 q = (f - vec2(sway, 0.0)) * rot2(t * (2.0 + rnd * 3.0) + rnd * 12.0);
+      float tumble = 0.25 + 0.75 * abs(cos(t * 3.5 + rnd * 25.0));
+      float shape = smoothstep(0.14, 0.1, abs(q.x)) * smoothstep(0.08 * tumble + 0.02, 0.02, abs(q.y));
+      vec3 c = rnd > 0.85 ? vec3(0.2, 0.9, 1.0) : mix(uColorA, uColorB, fract(rnd * 7.7));
+      float glint = 0.65 + 0.55 * pow(abs(sin(t * 5.0 + rnd * 50.0)), 4.0);
+      col += c * shape * glint * (1.0 + uBeat * 0.4);
+    }
+  }
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'matrixrain',
+    name: 'Cyber Matrix Rain',
+    category: 'Geometric',
+    description: 'Cascading digital code streams with luminous leading laser sparks.',
+    defaultColorA: '#00f0b5',
+    defaultColorB: '#22d3ee',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * uSpeed;
+  float cols = 34.0 * uScale;
+  float rows = 22.0 * uScale;
+  vec2 grid = vec2(uv.x * cols, uv.y * rows);
+  vec2 cid = floor(grid);
+  vec2 f = fract(grid);
+
+  float colRnd = hash21(vec2(cid.x, 4.7));
+  float speed = 0.6 + colRnd * 1.4;
+  float head = fract(1.0 - uv.y - t * 0.35 * speed + colRnd * 10.0);
+  float trail = pow(max(0.0, 1.0 - head * 1.65), 2.4);
+  float spark = smoothstep(0.06, 0.0, head);
+
+  float glyphSeed = hash21(vec2(cid.x, cid.y + floor(t * 4.5 + colRnd * 20.0)));
+  vec2 sub = floor(f * vec2(3.0, 4.0));
+  float glyph = step(0.45, hash21(sub + glyphSeed * 19.3));
+  float cellMask = smoothstep(0.08, 0.16, f.x) * smoothstep(0.92, 0.84, f.x) * smoothstep(0.1, 0.2, f.y) * smoothstep(0.9, 0.8, f.y);
+
+  vec3 baseCol = mix(uColorA, uColorB, colRnd);
+  vec3 col = vec3(0.004, 0.012, 0.01);
+  col += baseCol * glyph * cellMask * trail * (1.2 + uBass * 0.7);
+  col += vec3(0.9, 1.0, 0.96) * cellMask * spark * (1.35 + uBeat * 0.5);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'lightning',
+    name: 'Tesla Lightning',
+    category: 'Audio',
+    description: 'High-voltage branching plasma arcs crackling across the wall to the beat.',
+    defaultColorA: '#38bdf8',
+    defaultColorB: '#ff6b2b',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * uSpeed;
+  vec3 col = vec3(0.005, 0.008, 0.016);
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    float yCenter = 0.22 + fi * 0.19;
+    float jitter = (fbm(vec2(uv.x * (5.0 + fi) * uScale + t * 2.2, fi * 7.3 + floor(t * 14.0) * 0.15)) - 0.5) * (0.28 + uBass * 0.18);
+    float dist = abs(uv.y - (yCenter + jitter));
+    float bolt = 0.0045 / max(dist, 0.0018);
+    float halo = exp(-dist * 24.0) * 0.45;
+    float flicker = 0.55 + 0.45 * sin(t * 19.0 + fi * 5.0);
+    vec3 tint = mod(fi, 2.0) < 0.5 ? uColorA : uColorB;
+    col += tint * (bolt * 0.22 + halo) * flicker * (0.85 + uBass * 0.8 + uBeat * 0.6);
+    col += vec3(1.0) * smoothstep(0.007, 0.0, dist) * 0.75 * flicker;
+  }
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'moltenlava',
+    name: 'Molten Obsidian',
+    category: 'Texture',
+    description: 'Cracked dark volcanic basalt stone revealing glowing liquid magma veins.',
+    defaultColorA: '#ff3b00',
+    defaultColorB: '#ffd25a',
+    defaultSpeed: 0.55,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv * 4.5 * uScale;
+  float t = uTime * uSpeed * 0.35;
+  vec2 warp = vec2(fbm(uv + t * 0.2), fbm(uv + vec2(4.2, 1.7) - t * 0.18));
+  float n = fbm(uv + warp * 1.4);
+  float crack = 1.0 - smoothstep(0.0, 0.14, abs(n - 0.5));
+  float core = 1.0 - smoothstep(0.0, 0.045, abs(n - 0.5));
+  float pulse = 0.75 + 0.35 * sin(t * 3.0 + warp.x * 6.0) + uBass * 0.45;
+  vec3 rock = vec3(0.03, 0.025, 0.028) * (0.6 + 0.8 * noise(uv * 5.0));
+  vec3 col = rock + uColorA * crack * 1.15 * pulse + uColorB * core * 1.45 * pulse;
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'crystalprism',
+    name: 'Crystal Facets',
+    category: 'Texture',
+    description: 'Iridescent diamond geometric facets catching sweeping prismatic laser light.',
+    defaultColorA: '#22d3ee',
+    defaultColorB: '#ff6b2b',
+    defaultSpeed: 0.7,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv * 5.0 * uScale;
+  float t = uTime * uSpeed * 0.55;
+  vec2 i = floor(uv);
+  vec2 f = fract(uv);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  vec2 idBest = vec2(0.0);
+  vec2 diffBest = vec2(0.0);
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 o = 0.5 + 0.38 * sin(t * 0.6 + 6.2831 * vec2(hash21(i + g), hash21(i + g + 13.7)));
+      vec2 diff = g + o - f;
+      float d = length(diff);
+      if (d < d1) { d2 = d1; d1 = d; idBest = i + g; diffBest = diff; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  float facetEdge = exp(-(d2 - d1) * 28.0);
+  vec2 lightDir = vec2(cos(t), sin(t * 0.7));
+  float spec = pow(max(0.0, dot(normalize(diffBest + 0.001), lightDir)), 3.0);
+  float rnd = hash21(idBest * 2.17);
+  vec3 tint = mix(uColorA, uColorB, 0.5 + 0.5 * sin(rnd * 6.28 + t));
+  vec3 col = tint * (0.16 + 0.55 * spec + 0.25 * (1.0 - d1)) * (1.0 + uBass * 0.4);
+  col += mix(vec3(1.0), tint, 0.35) * facetEdge * (0.9 + uBeat * 0.5);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'sakura',
+    name: 'Sakura Night Mist',
+    category: 'Nature',
+    description: 'Drifting luminous cherry blossom petals gliding through tranquil night mist.',
+    defaultColorA: '#ff7eb6',
+    defaultColorB: '#ffd25a',
+    defaultSpeed: 0.7,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 uv = (vUv - 0.5) * vec2(aspect, 1.0);
+  float t = uTime * uSpeed * 0.55;
+  float mist = fbm(vUv * 3.0 + vec2(t * 0.2, 0.0));
+  vec3 col = mix(vec3(0.02, 0.014, 0.035), uColorA * 0.22, mist * (1.0 - vUv.y * 0.4));
+  // Soft moon glow
+  col += uColorB * exp(-length(uv - vec2(0.32, 0.22)) * 3.8) * 0.45;
+  for (int layer = 0; layer < 3; layer++) {
+    float fl = float(layer) + 1.0;
+    vec2 g = vec2((uv.x - t * (0.18 + fl * 0.06)) * (5.5 + fl * 2.5) * uScale, (uv.y + t * (0.14 + fl * 0.05)) * (5.0 + fl * 2.0) * uScale);
+    vec2 id = floor(g);
+    vec2 f = fract(g) - 0.5;
+    float rnd = hash21(id + fl * 19.0);
+    if (rnd > 0.62) {
+      vec2 q = (f - vec2(sin(t * 1.8 + rnd * 20.0) * 0.2, cos(t * 1.4 + rnd * 15.0) * 0.12)) * rot2(t * 1.5 + rnd * 10.0);
+      float petal = smoothstep(0.14, 0.04, length(vec2(q.x * 1.0, q.y * 1.8)));
+      vec3 pc = mix(uColorA, vec3(1.0, 0.92, 0.96), fract(rnd * 5.1));
+      col += pc * petal * (0.75 + 0.25 * sin(t * 3.0 + rnd * 30.0));
+    }
+  }
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'deepocean',
+    name: 'Bioluminescent Reef',
+    category: 'Nature',
+    description: 'Deep sapphire ocean currents & floating bioluminescent jelly-light orbs.',
+    defaultColorA: '#00f0b5',
+    defaultColorB: '#0284c7',
+    defaultSpeed: 0.65,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 uv = (vUv - 0.5) * vec2(aspect, 1.0);
+  float t = uTime * uSpeed * 0.45;
+  float rays = pow(0.5 + 0.5 * sin(vUv.x * 11.0 + fbm(vUv * 3.0 + t * 0.3) * 4.0), 4.0) * smoothstep(0.0, 0.95, vUv.y);
+  vec3 col = mix(vec3(0.004, 0.02, 0.045), uColorB * 0.42, vUv.y) + uColorB * rays * 0.32;
+  for (int i = 0; i < 7; i++) {
+    float fi = float(i);
+    vec2 pos = vec2(sin(t * (0.5 + fi * 0.09) + fi * 2.1) * 0.68, fract(fi * 0.21 + t * 0.08) * 1.2 - 0.6);
+    float d = length((uv - pos) * vec2(1.0, 1.25));
+    float bell = exp(-d * (8.5 / max(uScale, 0.5)));
+    float rim = exp(-abs(d - 0.09) * 35.0) * smoothstep(-0.02, 0.05, uv.y - pos.y);
+    vec3 jc = mod(fi, 2.0) < 0.5 ? uColorA : mix(uColorA, vec3(0.7, 0.95, 1.0), 0.5);
+    col += jc * (bell * 0.55 + rim * 0.9) * (0.85 + uBass * 0.5);
+  }
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'eschergrid',
+    name: '3D Optical Cubes',
+    category: 'Texture',
+    description: 'Architectural isometric 3D tumbling cube illusion crafted for walls & boxes.',
+    defaultColorA: '#ff6b2b',
+    defaultColorB: '#22d3ee',
+    defaultSpeed: 0.75,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 6.0 * uScale;
+  float t = uTime * uSpeed * 0.8;
+  // Hexagonal isometric tiling
+  vec2 r = vec2(1.0, 1.7320508);
+  vec2 h = r * 0.5;
+  vec2 a = mod(p, r) - h;
+  vec2 b = mod(p - h, r) - h;
+  vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+  vec2 id = p - gv;
+  float ang = atan(gv.y, gv.x);
+  float wave = 0.5 + 0.5 * sin(length(id) * 0.9 - t * 2.2 + uBass * 1.5);
+  vec3 faceCol;
+  if (ang > 0.5236 && ang <= 2.618) {
+    faceCol = mix(uColorA, vec3(1.0, 0.95, 0.85), 0.25) * (0.45 + 0.55 * wave);
+  } else if (ang > -1.5708 && ang <= 0.5236) {
+    faceCol = uColorB * (0.3 + 0.55 * (1.0 - wave));
+  } else {
+    faceCol = mix(uColorA, uColorB, 0.5) * (0.14 + 0.25 * wave);
+  }
+  // Crisp laser edges between cube faces
+  float hexD = max(abs(gv.x), dot(abs(gv), normalize(vec2(1.0, 1.73205))));
+  float border = smoothstep(0.46, 0.5, hexD);
+  vec3 col = faceCol + mix(uColorA, uColorB, wave) * border * (0.85 + uBeat * 0.6);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'hypnowaves',
+    name: 'Soundwave Ribbons',
+    category: 'Audio',
+    description: 'Glowing silk oscilloscope waves dancing smoothly to music or Tap-BPM.',
+    defaultColorA: '#ff6b2b',
+    defaultColorB: '#22d3ee',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * uSpeed;
+  vec3 col = vec3(0.006, 0.008, 0.015);
+  float amp = 0.14 + uBass * 0.22 + uMid * 0.1 + uBeat * 0.08;
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float yOff = 0.5 + sin(uv.x * (4.0 + fi * 1.1) * uScale + t * (1.4 + fi * 0.25) + fi * 0.9) * amp * (0.5 + 0.5 * sin(uv.x * 3.14159));
+    float d = abs(uv.y - yOff);
+    float line = 0.004 / max(d, 0.0016);
+    vec3 tint = mix(uColorA, uColorB, fi / 5.0);
+    col += tint * (line * 0.18 + exp(-d * 18.0) * 0.28);
+  }
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'nebula',
+    name: 'Cosmic Nebula',
+    category: 'Ambient',
+    description: 'Volumetric deep-space gas clouds & jewel starfields ideal for ceilings.',
+    defaultColorA: '#22d3ee',
+    defaultColorB: '#ff4d6d',
+    defaultSpeed: 0.45,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 uv = (vUv - 0.5) * vec2(aspect, 1.0) * 2.1 * uScale;
+  float t = uTime * uSpeed * 0.22;
+  vec2 q = vec2(fbm(uv + vec2(t, -t * 0.6)), fbm(uv + vec2(3.4, 2.1) - t * 0.4));
+  float n1 = fbm(uv + 2.2 * q + t * 0.15);
+  float n2 = fbm(uv * 1.8 - 1.8 * q - t * 0.1);
+  vec3 col = vec3(0.006, 0.007, 0.018);
+  col += uColorB * smoothstep(0.32, 0.88, n1) * 0.72;
+  col += uColorA * smoothstep(0.42, 0.92, n2) * 0.85;
+  col += vec3(1.0, 0.95, 0.88) * pow(smoothstep(0.62, 0.98, n1 * n2 * 1.6), 2.0) * 0.9;
+  float star = pow(hash21(floor(vUv * vec2(260.0, 146.0))), 26.0) * (0.55 + 0.45 * sin(uTime * 2.8 + vUv.x * 60.0));
+  col += vec3(0.95, 0.98, 1.0) * star * 1.1;
+  col *= 0.95 + uBass * 0.3;
   fragColor = vec4(col, 1.0);
 }`,
   },

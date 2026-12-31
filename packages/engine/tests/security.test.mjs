@@ -4,7 +4,10 @@ import {
   decodeProjectFromHash,
   extractYouTubeVideoId,
   isSafeMediaUrl,
+  MAPPING_TEMPLATES,
   parseProjectJson,
+  SHADER_LIBRARY,
+  YOUTUBE_VJ_PRESETS,
 } from '../dist/index.js';
 
 test('isSafeMediaUrl blocks XSS and unsafe URI schemes', () => {
@@ -108,6 +111,8 @@ test('extractYouTubeVideoId accepts only valid YouTube video IDs and blocks phis
   assert.equal(extractYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
   assert.equal(extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ?t=42'), 'dQw4w9WgXcQ');
   assert.equal(extractYouTubeVideoId('https://youtube.com/shorts/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeVideoId('https://music.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeVideoId('4K Fireworks Show https://youtu.be/FhonpOPr6TY?si=abc123'), 'FhonpOPr6TY');
   assert.equal(extractYouTubeVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
 
   // Must block non-YouTube domains, XSS schemes, and malformed IDs
@@ -115,5 +120,41 @@ test('extractYouTubeVideoId accepts only valid YouTube video IDs and blocks phis
   assert.equal(extractYouTubeVideoId('https://evil.com/watch?v=dQw4w9WgXcQ'), null);
   assert.equal(extractYouTubeVideoId('https://youtube.com/watch?v=short'), null);
   assert.equal(extractYouTubeVideoId('https://youtube.com/watch?v=<script>123'), null);
+});
+
+test('all 21 mapping templates, 32 GPU shaders, and 6 YouTube presets are valid and unique', () => {
+  assert.ok(MAPPING_TEMPLATES.length >= 21, `Expected >=21 templates, got ${MAPPING_TEMPLATES.length}`);
+  assert.ok(SHADER_LIBRARY.length >= 32, `Expected >=32 shaders, got ${SHADER_LIBRARY.length}`);
+  assert.ok(YOUTUBE_VJ_PRESETS.length >= 6);
+
+  const shaderIds = new Set(SHADER_LIBRARY.map((s) => s.id));
+  assert.equal(shaderIds.size, SHADER_LIBRARY.length, 'Duplicate shader IDs found');
+  for (const sh of SHADER_LIBRARY) {
+    assert.ok(sh.fragment.includes('fragColor'), `Shader ${sh.id} missing fragColor`);
+  }
+
+  for (const preset of YOUTUBE_VJ_PRESETS) {
+    assert.equal(extractYouTubeVideoId(preset.id), preset.id, `Invalid preset YouTube ID: ${preset.id}`);
+  }
+
+  const tplIds = new Set();
+  for (const tpl of MAPPING_TEMPLATES) {
+    assert.ok(!tplIds.has(tpl.id), `Duplicate template ID: ${tpl.id}`);
+    tplIds.add(tpl.id);
+    const built = tpl.createProject();
+    assert.ok(built.surfaces.length >= 1, `Template ${tpl.id} has no surfaces`);
+    const srcIds = new Set(built.sources.map((s) => s.id));
+    for (const s of built.surfaces) {
+      assert.ok(s.points.length >= 3, `Surface ${s.name} in ${tpl.id} has <3 points`);
+      if (s.type !== 'mask' && s.sourceId) {
+        assert.ok(srcIds.has(s.sourceId), `Surface ${s.name} in ${tpl.id} references missing source`);
+      }
+    }
+    for (const src of built.sources) {
+      if (src.type === 'shader' && src.shaderId) {
+        assert.ok(shaderIds.has(src.shaderId), `Template ${tpl.id} references unknown shader ${src.shaderId}`);
+      }
+    }
+  }
 });
 

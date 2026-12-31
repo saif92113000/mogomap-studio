@@ -22,6 +22,8 @@ import {
   Sparkles,
   Undo2,
   X,
+  Youtube,
+  Repeat,
 } from 'lucide-react';
 import { useProjectStore } from './store/useProjectStore';
 import { SyncClient, type SyncStatus } from './store/sync';
@@ -64,6 +66,7 @@ const StudioApp: React.FC = () => {
   const [leftTab, setLeftTab] = useState<LeftTab>('surfaces');
   const [rightTab, setRightTab] = useState<RightTab>('transform');
   const [mobileTab, setMobileTab] = useState<MobileTab>('none');
+  const [openYouTubeNonce, setOpenYouTubeNonce] = useState(0);
   const [drawMode, setDrawMode] = useState<DrawToolMode | null>(null);
   const [paintSourceId, setPaintSourceId] = useState<string | null>(null);
   const [showHandles, setShowHandles] = useState(true);
@@ -96,8 +99,12 @@ const StudioApp: React.FC = () => {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   };
 
-  // Sample Web Audio FFT or Tap-BPM Clock smoothly every frame
+  // Sample Web Audio FFT or Tap-BPM Clock ONLY when active (zero wasted background rAF when idle!)
   useEffect(() => {
+    if (!audioActive && !project.settings.bpmEnabled) {
+      audioMetricsRef.current = { bass: 0, mid: 0, high: 0, energy: 0, beat: 0 };
+      return;
+    }
     let raf = 0;
     const tick = (now: number) => {
       const s = projectRef.current.settings;
@@ -112,7 +119,7 @@ const StudioApp: React.FC = () => {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [audioEngine, bpmClock]);
+  }, [audioActive, project.settings.bpmEnabled, audioEngine, bpmClock]);
 
   // Dual-transport Sync hub (BroadcastChannel + WebSocket LAN Relay)
   useEffect(() => {
@@ -345,6 +352,7 @@ const StudioApp: React.FC = () => {
     onToast: showToast,
     onExportJson: handleExportJson,
     onImportJson: (f: File) => void handleImportJson(f),
+    openYouTubeNonce,
   };
 
   return (
@@ -383,11 +391,25 @@ const StudioApp: React.FC = () => {
         }}
       />
 
-      {/* iPhone 16 Pro Max 1-Tap Quick Freestyle Action Strip */}
+      {/* iPhone 16 Pro Max 1-Tap Easy Action Strip */}
       {!liveAlignMode && (
         <div className="mobile-quickbar">
-          <button type="button" className="btn" onClick={sharedProps.onStartBlankCanvas}>
-            <Plus size={12} /> Blank
+          <button
+            type="button"
+            className={`btn ${mobileTab === 'templates' ? 'btn-active' : ''}`}
+            onClick={() => setMobileTab((prev) => (prev === 'templates' ? 'none' : 'templates'))}
+          >
+            <FolderKanban size={12} style={{ color: 'var(--accent-gold)' }} /> Presets
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setOpenYouTubeNonce((n) => n + 1);
+              setMobileTab('sources');
+            }}
+          >
+            <Youtube size={12} style={{ color: '#ff4d4d' }} /> YouTube
           </button>
           <button
             type="button"
@@ -409,6 +431,19 @@ const StudioApp: React.FC = () => {
           >
             <Sparkles size={12} style={{ color: 'var(--accent)' }} /> Paint
           </button>
+          {project.cues.length >= 2 && (
+            <button
+              type="button"
+              className={`btn ${project.settings.autoAdvanceCues ? 'btn-active-cyan' : ''}`}
+              onClick={() => {
+                const next = !project.settings.autoAdvanceCues;
+                store.updateSettings({ autoAdvanceCues: next });
+                showToast(next ? `Auto Show ON (${project.settings.autoAdvanceSec}s)` : 'Auto Show OFF');
+              }}
+            >
+              <Repeat size={12} /> Auto
+            </button>
+          )}
           <button
             type="button"
             className="btn"
@@ -420,6 +455,9 @@ const StudioApp: React.FC = () => {
             }}
           >
             <Crosshair size={12} style={{ color: 'var(--accent-cyan)' }} /> Dark Align
+          </button>
+          <button type="button" className="btn" onClick={sharedProps.onStartBlankCanvas}>
+            <Plus size={12} /> Blank
           </button>
           <button type="button" className="btn" disabled={!store.canUndo} onClick={store.undo}>
             <Undo2 size={12} /> Undo
@@ -489,6 +527,7 @@ const StudioApp: React.FC = () => {
           }}
           onNudge={store.nudgeSelection}
           onToggleSnap={() => store.updateSettings({ snapEnabled: !project.settings.snapEnabled })}
+          onCanvasTapBackground={() => setMobileTab('none')}
           rendererRefExternal={rendererRef}
         />
 
@@ -514,14 +553,32 @@ const StudioApp: React.FC = () => {
 
         {/* iPhone 16 Pro Max Bottom Sheet Drawer */}
         {mobileTab !== 'none' && !liveAlignMode && (
-          <div className="mobile-sheet">
-            <div className="mobile-sheet-header">
-              <span style={{ textTransform: 'capitalize' }}>
-                {mobileTab === 'map' ? 'Warp & Input Slice' : mobileTab === 'fx' ? 'FX, Laser & BPM' : mobileTab}
-              </span>
-              <button type="button" className="btn btn-icon btn-xs btn-ghost" onClick={() => setMobileTab('none')}>
-                <X size={15} />
-              </button>
+          <div className="mobile-sheet" key={mobileTab}>
+            <div className="mobile-sheet-header" onClick={() => setMobileTab('none')}>
+              <div className="sheet-grabber" />
+              <div className="mobile-sheet-header-row">
+                <span style={{ textTransform: 'capitalize' }}>
+                  {mobileTab === 'map'
+                    ? 'Warp & Input Slice'
+                    : mobileTab === 'fx'
+                      ? 'Easy FX, Laser & BPM'
+                      : mobileTab === 'templates'
+                        ? '21 Ready-Made Templates'
+                        : mobileTab === 'sources'
+                          ? 'YouTube, Media & 32 Visuals'
+                          : mobileTab}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-icon btn-xs btn-ghost"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMobileTab('none');
+                  }}
+                >
+                  <X size={15} />
+                </button>
+              </div>
             </div>
             <div className="mobile-sheet-body">
               {mobileTab === 'surfaces' && <SurfacesView {...sharedProps} />}

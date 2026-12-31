@@ -44,7 +44,7 @@ interface TopBarProps {
   onEnterPresent: () => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({
+export const TopBar: React.FC<TopBarProps> = React.memo(({
   projectName,
   onProjectNameChange,
   settings,
@@ -188,4 +188,5 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
     </header>
   );
-};
+});
+TopBar.displayName = 'TopBar';

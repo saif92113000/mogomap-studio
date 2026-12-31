@@ -30,7 +30,7 @@ test('LAN server serves app, security headers, blocks path traversal & invalid m
     assert.equal(home.status, 200);
     assert.equal(home.headers['x-content-type-options'], 'nosniff');
     assert.equal(home.headers['x-frame-options'], 'SAMEORIGIN');
-    assert.equal(home.headers['referrer-policy'], 'no-referrer');
+    assert.equal(home.headers['referrer-policy'], 'strict-origin-when-cross-origin');
     assert.match(home.body, /MoGoMap Studio/);
 
     const info = await httpGet(handle.port, '/api/info');

@@ -40,6 +40,8 @@ export const OutputStage: React.FC<OutputStageProps> = ({
   const [showHud, setShowHud] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [syncConnected, setSyncConnected] = useState(false);
+  const [interactiveYt, setInteractiveYt] = useState(false);
+  const [ytPlaySignal, setYtPlaySignal] = useState(0);
   const [vpSize, setVpSize] = useState(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1920,
     h: typeof window !== 'undefined' ? window.innerHeight : 1080,
@@ -51,8 +53,17 @@ export const OutputStage: React.FC<OutputStageProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const projectRef = useRef<Project | null>(projectOverride ?? liveProject);
-  projectRef.current = projectOverride ?? liveProject;
+  const activeProj = projectOverride ?? liveProject;
+  const projectRef = useRef<Project | null>(activeProj);
+  projectRef.current = activeProj;
+
+  const hasYouTube = Boolean(
+    activeProj?.surfaces.some((s) => {
+      if (!s.visible || s.type === 'mask' || !s.sourceId) return false;
+      const src = activeProj.sources.find((x) => x.id === s.sourceId);
+      return Boolean(src && src.type === 'youtube' && src.youtubeVideoId);
+    }),
+  );
 
   const fallbackAudioRef = useRef<AudioMetrics>({ bass: 0, mid: 0, high: 0, energy: 0, beat: 0 });
   const localMediaRef = useRef<MediaManager | null>(null);
@@ -110,23 +121,25 @@ export const OutputStage: React.FC<OutputStageProps> = ({
 
   // Auto-hide tiny exit/fullscreen pill after 2.6 seconds so pure black stage hits the wall
   useEffect(() => {
+    if (interactiveYt) return;
     const t = window.setTimeout(() => setShowHud(false), 2600);
     return () => window.clearTimeout(t);
-  }, [showHud]);
+  }, [showHud, interactiveYt]);
 
   // Main 60fps WebGL2 Output Render Loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = new WebGL2Renderer(canvas, { highQualityShaders: true });
+    const renderer = new WebGL2Renderer(canvas, { highQualityShaders: window.innerWidth > 960 });
     const mm = mediaManagerOverride ?? new MediaManager();
     if (!mediaManagerOverride) localMediaRef.current = mm;
     const audioEngine = new AudioReactiveEngine();
     const audioRef = audioMetricsOverride ?? fallbackAudioRef;
 
+    let lastSourcesRef: Project['sources'] | null = null;
     let rafId = 0;
     const loop = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const targetW = Math.round(window.innerWidth * dpr);
       const targetH = Math.round(window.innerHeight * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -135,7 +148,10 @@ export const OutputStage: React.FC<OutputStageProps> = ({
       }
       const p = projectRef.current;
       if (p) {
-        mm.syncSources(p.sources);
+        if (p.sources !== lastSourcesRef) {
+          mm.syncSources(p.sources);
+          lastSourcesRef = p.sources;
+        }
         renderer.render(p, audioRef.current, (id) => mm.getElement(id));
       }
       rafId = requestAnimationFrame(loop);
@@ -166,18 +182,22 @@ export const OutputStage: React.FC<OutputStageProps> = ({
 
   return (
     <div
-      className={`output-fullscreen ${showHud ? 'show-cursor' : ''}`}
+      className={`output-fullscreen ${showHud || interactiveYt ? 'show-cursor' : ''}`}
       onClick={() => setShowHud(true)}
       onTouchStart={() => setShowHud(true)}
       onMouseMove={() => setShowHud(true)}
-      onDoubleClick={() => void toggleFullscreen()}
+      onDoubleClick={() => {
+        if (!interactiveYt) void toggleFullscreen();
+      }}
     >
-      <canvas ref={canvasRef} />
-      {(projectOverride ?? liveProject) && (
+      <canvas ref={canvasRef} style={{ position: 'relative', zIndex: 1 }} />
+      {activeProj && (
         <YouTubeWarpLayer
-          project={(projectOverride ?? liveProject)!}
+          project={activeProj}
           stageWidth={vpSize.w}
           stageHeight={vpSize.h}
+          interactive={interactiveYt}
+          playSignal={ytPlaySignal}
         />
       )}
 
@@ -195,6 +215,7 @@ export const OutputStage: React.FC<OutputStageProps> = ({
             color: '#f2f4f7',
             textAlign: 'center',
             padding: 24,
+            zIndex: 4,
           }}
         >
           <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.02em' }}>
@@ -208,10 +229,23 @@ export const OutputStage: React.FC<OutputStageProps> = ({
         </div>
       )}
 
-      <div className="output-overlay-hint" style={{ opacity: showHud ? 1 : 0, pointerEvents: showHud ? 'auto' : 'none' }}>
+      <div className="output-overlay-hint" style={{ opacity: showHud || interactiveYt ? 1 : 0, pointerEvents: showHud || interactiveYt ? 'auto' : 'none' }}>
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a1a7b3' }}>
           {standalone ? 'OUTPUT STAGE' : 'CLEAN PRESENT MODE'}
         </span>
+        {hasYouTube && (
+          <button
+            type="button"
+            className={`btn btn-xs ${interactiveYt ? 'btn-active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setYtPlaySignal((n) => n + 1);
+              setInteractiveYt((v) => !v);
+            }}
+          >
+            {interactiveYt ? 'Lock Video' : 'Tap YouTube'}
+          </button>
+        )}
         <button type="button" className="btn btn-xs" onClick={(e) => { e.stopPropagation(); void toggleFullscreen(); }}>
           {isFullscreen ? <Minimize2 size={12} /> : <Maximize2 size={12} />} Fullscreen
         </button>

@@ -62,8 +62,27 @@ export const SCENE_PALETTES: ScenePalette[] = [
   { id: 'laser-cyber', name: 'Laser Cyber', colorA: '#ff6b2b', colorB: '#22d3ee', borderColor: '#22d3ee' },
   { id: 'aurora-mint', name: 'Aurora', colorA: '#00f0b5', colorB: '#38bdf8', borderColor: '#00f0b5' },
   { id: 'solar-ember', name: 'Solar Ember', colorA: '#ff4d2e', colorB: '#ffb703', borderColor: '#ff6b2b' },
+  { id: 'neon-rose', name: 'Neon Rose', colorA: '#ff2e93', colorB: '#00e5ff', borderColor: '#ff2e93' },
+  { id: 'emerald-zen', name: 'Emerald Zen', colorA: '#10b981', colorB: '#f59e0b', borderColor: '#10b981' },
+  { id: 'deep-ocean', name: 'Deep Ocean', colorA: '#0284c7', colorB: '#2dd4bf', borderColor: '#38bdf8' },
+  { id: 'royal-sunset', name: 'Royal Dusk', colorA: '#f43f5e', colorB: '#fbbf24', borderColor: '#fbbf24' },
   { id: 'lunar-ice', name: 'Lunar Ice', colorA: '#e8eef5', colorB: '#60a5fa', borderColor: '#e8eef5' },
   { id: 'mono-white', name: 'Pure Laser', colorA: '#ffffff', colorB: '#94a3b8', borderColor: '#ffffff' },
+];
+
+export interface YouTubePreset {
+  id: string;
+  name: string;
+  tag: string;
+}
+
+export const YOUTUBE_VJ_PRESETS: YouTubePreset[] = [
+  { id: 'FhonpOPr6TY', name: '4K Fireworks Night Sky', tag: 'NYE' },
+  { id: 'BVdHrTfO2PE', name: '4K Cozy Fireplace 60fps', tag: 'Cozy' },
+  { id: '1Of7tzR9be8', name: '4K Neon Sci-Fi Tunnel', tag: 'VJ' },
+  { id: 'HCmfb2TFwb0', name: '4K Abstract Neon Loop', tag: 'Party' },
+  { id: 'zWlePUUnm1o', name: '4K Northern Lights', tag: 'Chill' },
+  { id: 'X1gDqQTafqY', name: '2027 Global Fireworks', tag: '2027' },
 ];
 
 export function createDefaultFX(overrides?: Partial<SurfaceFX>): SurfaceFX {
@@ -256,18 +275,33 @@ export function extractYouTubeVideoId(input: unknown): string | null {
   const trimmed = input.trim();
   if (!trimmed || trimmed.length > 500) return null;
   if (YT_ID_RE.test(trimmed)) return trimmed;
+
+  // Handle pasted iOS/Android YouTube share text containing a URL alongside a title
+  const urlMatch = trimmed.match(/https?:\/\/[^\s]+/i);
+  const candidate = urlMatch ? urlMatch[0].replace(/[),.;]+$/, '') : trimmed;
+
   try {
-    const url = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
+    const url = new URL(candidate.startsWith('http') ? candidate : `https://${candidate}`);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
     const host = url.hostname.toLowerCase().replace(/^www\./, '');
     if (host === 'youtu.be') {
       const id = url.pathname.split('/').filter(Boolean)[0] ?? '';
       return YT_ID_RE.test(id) ? id : null;
     }
-    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+    if (
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'music.youtube.com' ||
+      host === 'youtube-nocookie.com'
+    ) {
       const v = url.searchParams.get('v');
       if (v && YT_ID_RE.test(v)) return v;
       const parts = url.pathname.split('/').filter(Boolean);
-      if ((parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live') && parts[1] && YT_ID_RE.test(parts[1])) {
+      if (
+        (parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live' || parts[0] === 'v') &&
+        parts[1] &&
+        YT_ID_RE.test(parts[1])
+      ) {
         return parts[1];
       }
     }

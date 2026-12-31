@@ -310,36 +310,100 @@ export function useProjectStore() {
   }, [commit]);
 
   const addSource = useCallback((source: Source, assignToSelected = true) => {
+    let autoSelectedId: string | null = null;
     commit((p) => {
-      const surfaces =
-        assignToSelected && selectedSurfaceId
-          ? p.surfaces.map((s) =>
-              s.id === selectedSurfaceId && s.type !== 'mask' ? { ...s, sourceId: source.id } : s,
-            )
-          : p.surfaces;
+      let surfaces = p.surfaces;
+      if (assignToSelected) {
+        const curSel = selectedSurfaceId
+          ? p.surfaces.find((s) => s.id === selectedSurfaceId && s.type !== 'mask')
+          : null;
+        if (curSel) {
+          surfaces = p.surfaces.map((s) => (s.id === curSel.id ? { ...s, sourceId: source.id, visible: true } : s));
+        } else {
+          // Pick top-most non-mask surface or auto-create a fresh quad so adding YouTube/media ALWAYS shows immediately!
+          const topNonMask = [...p.surfaces]
+            .sort((a, b) => b.zIndex - a.zIndex)
+            .find((s) => s.type !== 'mask');
+          if (topNonMask) {
+            autoSelectedId = topNonMask.id;
+            surfaces = p.surfaces.map((s) =>
+              s.id === topNonMask.id ? { ...s, sourceId: source.id, visible: true } : s,
+            );
+          } else {
+            const maxZ = p.surfaces.reduce((m, s) => Math.max(m, s.zIndex), -1);
+            const surf = createSurface('quad', source.name, source.id, maxZ + 1, [
+              { x: 0.12, y: 0.12 },
+              { x: 0.88, y: 0.12 },
+              { x: 0.88, y: 0.88 },
+              { x: 0.12, y: 0.88 },
+            ]);
+            autoSelectedId = surf.id;
+            surfaces = [...p.surfaces, surf];
+          }
+        }
+      }
       return { ...p, sources: [...p.sources, source], surfaces };
     });
+    if (autoSelectedId) {
+      setSelectedSurfaceId(autoSelectedId);
+      setSelectedVertexIndex(0);
+    }
   }, [commit, selectedSurfaceId]);
 
   const addShaderSourceAndAssign = useCallback((shaderId: string, name: string, colorA?: string, colorB?: string) => {
+    let autoSelectedId: string | null = null;
     commit((p) => {
       const existing = p.sources.find((s) => s.type === 'shader' && s.shaderId === shaderId && !s.customGlsl);
       const src = existing ?? createShaderSource(shaderId, name, colorA, colorB);
       const sources = existing ? p.sources : [...p.sources, src];
-      const surfaces = p.surfaces.map((s) => {
-        if (s.id !== selectedSurfaceId || s.type === 'mask') return s;
-        return {
-          ...s,
-          sourceId: src.id,
-          fx: {
-            ...s.fx,
-            colorA: colorA ?? s.fx.colorA,
-            colorB: colorB ?? s.fx.colorB,
-          },
-        };
-      });
+      const curSel = selectedSurfaceId
+        ? p.surfaces.find((s) => s.id === selectedSurfaceId && s.type !== 'mask')
+        : null;
+      const targetSurf =
+        curSel ??
+        [...p.surfaces].sort((a, b) => b.zIndex - a.zIndex).find((s) => s.type !== 'mask') ??
+        null;
+
+      let surfaces = p.surfaces;
+      if (targetSurf) {
+        if (!curSel) autoSelectedId = targetSurf.id;
+        surfaces = p.surfaces.map((s) => {
+          if (s.id !== targetSurf.id) return s;
+          return {
+            ...s,
+            visible: true,
+            sourceId: src.id,
+            fx: {
+              ...s.fx,
+              colorA: colorA ?? s.fx.colorA,
+              colorB: colorB ?? s.fx.colorB,
+            },
+          };
+        });
+      } else {
+        const maxZ = p.surfaces.reduce((m, s) => Math.max(m, s.zIndex), -1);
+        const surf = createSurface(
+          'quad',
+          name,
+          src.id,
+          maxZ + 1,
+          [
+            { x: 0.12, y: 0.12 },
+            { x: 0.88, y: 0.12 },
+            { x: 0.88, y: 0.88 },
+            { x: 0.12, y: 0.88 },
+          ],
+          { colorA: colorA ?? '#ff6b2b', colorB: colorB ?? '#22d3ee' },
+        );
+        autoSelectedId = surf.id;
+        surfaces = [...p.surfaces, surf];
+      }
       return { ...p, sources, surfaces };
     });
+    if (autoSelectedId) {
+      setSelectedSurfaceId(autoSelectedId);
+      setSelectedVertexIndex(0);
+    }
   }, [commit, selectedSurfaceId]);
 
   const updateSource = useCallback((id: string, patch: Partial<Source>, recordHistory = false) => {
