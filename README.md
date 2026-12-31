@@ -42,22 +42,47 @@
 
 ---
 
+## Install on iPhone 16 Pro Max (Direct Web App + QR)
+
+<table>
+  <tr>
+    <td width="190" align="center">
+      <img src="docs/screenshots/iphone-install-qr.png" alt="Scan to open MoGoMap Studio on iPhone 16 Pro Max" width="160" />
+      <br /><sub><strong>Scan with iPhone Camera</strong></sub>
+    </td>
+    <td valign="top">
+      <strong>Live Web / iPhone PWA URL (GitHub Pages):</strong><br />
+      <a href="https://saif92113000.github.io/mogomap-studio/"><code>https://saif92113000.github.io/mogomap-studio/</code></a>
+      <ol>
+        <li>Open the link (or scan the QR code) in <strong>Safari</strong> on your <strong>iPhone 16 Pro Max</strong>.</li>
+        <li>Tap <strong>Share</strong> (square with arrow) → <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
+        <li>Launch <strong>MoGoMap</strong> from your Home Screen — runs edge-to-edge offline with Mic, Camera &amp; WebGL2!</li>
+      </ol>
+      <em>Note: On GitHub Free personal accounts, GitHub Pages deploys once the repository is public (Settings → Pages → Source: <strong>GitHub Actions</strong>). While private, run <code>npm run server</code> on Windows 11 and scan the local QR inside <strong>Connect</strong>.</em>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Complete Feature Set
 
-### Freestyle Mapping &amp; Warping
+### Freestyle Canvas, Laser Paint &amp; Warping
+- **Start From Scratch (`Blank Canvas`)** — 1-tap pure black empty canvas (no forced pre-made squares!) with a ready **Laser Paint** layer, plus **iPhone Quick Freestyle Bar** (`Blank`, `Trace`, `Paint`, `Dark Align`, `Undo`) right at the top of the phone screen.
+- **Live Freestyle Laser Paint (`Paint`)** — drag your finger on iPhone 16 Pro Max to paint glowing neon/laser art, write `"HAPPY 2027!"`, or outline room objects live onto your wall (6 neon colors, S/M/L brush, Undo stroke, Clear).
 - **True Projective Homography (WebGL2 GLSL ES 3.00)** — DLT 3×3 matrix solved &amp; inverted per pixel so straight lines stay razor-sharp in real 3D perspective (no affine diagonal seam distortion).
 - **8 Freestyle Shapes &amp; Masks**:
   - **Quad** — 4-corner perspective warp
-  - **Curved Smooth Mesh** (`3×3`, `4×4`, `6×6`) — **Catmull-Rom bicubic subdivision** for silky curves around pillars, curtains, sofas, and lamps (convert any Quad to a Smooth Mesh while preserving exact perspective!)
+  - **Curved Smooth Mesh** (`3×3`, `4×4`, `6×6`) — **Catmull-Rom bicubic subdivision** for silky curves around pillars, curtains, sofas, and lamps
   - **Circle / Ellipse / Dome** — perspective-tilted smooth anti-aliased SDF portal
   - **Triangle** — architectural facets &amp; wedges
-  - **Click-to-Draw Polygon** — place arbitrary vertices, then tap cyan **midpoint dots** to split any edge or delete individual vertices
+  - **Click-to-Draw Polygon** — place arbitrary vertices, tap cyan **midpoint dots** to split any edge, and toggle **Smooth Organic Curves** (Chaikin corner-cutting!) for fluid silhouettes
   - **Freehand Trace Brush** (`Trace`) — drag your finger/mouse around any object; automatically simplified via **Ramer-Douglas-Peucker** into clean editable vertices
-  - **Subtractive &amp; Inverted Cutout Masks** (`Mask` / `Cutout`) — cleanly blackout TVs, picture frames, mullions, and wall switches with smooth feathered blur
+  - **Subtractive &amp; Inverted Cutout Masks** (`Mask` / `Cutout`) — cleanly blackout TVs, picture frames, mullions, and wall switches with smooth feathered blur &amp; optional Smooth Organic Curves
 - **MadMapper-Style Input Slice / UV Crop** — visual 16:9 crop preview box + 1-tap **Match Slice to Wall Position** to spread one video/shader seamlessly across multiple separate panels or shelves!
 - **Wall Trace Photo (Editor-Only)** — snap a photo of your room wall from your iPhone 16 Pro Max and trace shapes/masks directly over it (never shown on projector output).
-- **Live Dark Wall Alignment (`Align` / `A`)** — hides all studio panels on a 100% pure black screen with glowing circular handles + Nudge D-Pad so you can map directly onto your wall in a dark room over wired HDMI, then tap **Lock &amp; Present**!
-- **iPhone 16 Pro Max Touch Ergonomics** — **2.5× Touch Magnifying Loupe** floating above your finger when dragging corners, floating **Nudge D-Pad** (`FINE` / `MID` / `FAST`), smart vertex/guide **Snapping**, **Solo (`S`)** layer isolation, and **50-step Undo/Redo**.
+- **Live Dark Wall Alignment (`Align` / `A`)** — hides all studio panels on a 100% pure black screen with glowing circular handles + Nudge D-Pad so you can map directly onto your wall in a dark room, then tap **Lock &amp; Present**!
+- **iPhone 16 Pro Max Touch Ergonomics** — **2.5× Touch Magnifying Loupe** above your fingertip, extra-large `28px` touch handles, floating **Nudge D-Pad**, smart **Snapping**, **Solo (`S`)**, and **50-step Undo/Redo**.
 
 ### Visual Sources, YouTube, Colors &amp; 20 Live GPU Shaders/Textures
 - **20 Built-In Real-Time GPU Shaders &amp; Architectural Textures** (filterable by category, 0 external downloads):
@@ -72,7 +97,7 @@
 ### Effects, Templates &amp; Live Show Control
 - **GPU Laser Edge Trim FX** — crisp animated chasing neon/laser outline along any mapped surface perimeter (looks stunning on the MoGo 4 Laser's triple-laser optics!).
 - **1-Tap Scene Color Palettes** (*NYE Gold*, *Laser Cyber*, *Aurora*, *Solar Ember*, *Lunar Ice*, *Pure Laser*) for single surface or whole-scene re-theming.
-- **10 Curated One-Tap Templates**: *New Year's Eve 2027 Show (with 4 live cues)*, *3D Isometric Cube / Box*, *Living Room Art Gallery*, *Doorway &amp; Arch Portal*, *Fake Rainy Window*, *Ceiling Planetarium*, *Cabinet &amp; Shelf Cubes (3×2)*, *TV / Monitor Halo Cutout*, *Curved Wall / Pillar Mesh (4×4)*, and *MoGo 4 Laser Calibration Rig*.
+- **11 Curated One-Tap Templates**: *New Year's Eve 2027 Show (with 4 live cues)*, *Blank Freestyle Canvas (Start from Scratch)*, *3D Isometric Cube / Box*, *Living Room Art Gallery*, *Doorway &amp; Arch Portal*, *Fake Rainy Window*, *Ceiling Planetarium*, *Cabinet &amp; Shelf Cubes (3×2)*, *TV / Monitor Halo Cutout*, *Curved Wall / Pillar Mesh (4×4)*, and *MoGo 4 Laser Calibration Rig*.
 - **Cue Deck &amp; Auto-Pilot** — smooth eased crossfades between scenes while keeping your wall warp locked.
 - **Dual Beat-Sync Engine**: Live **Microphone FFT** (`Mic`) + offline **Tap-BPM Tempo Clock** (works 100% over LAN HTTP without needing mic permissions!).
 - **Hold-to-Flash Blinder (`Flash` / `Spacebar`)**, **Master Blackout (`B`)**, and **Freeze Frame**.
@@ -80,7 +105,17 @@
 
 ---
 
-## Step-by-Step Setup Guides (All Versions)
+## Connecting iPhone 16 Pro Max → XGIMI MoGo 4 Laser (Wi-Fi vs. Wired)
+
+> **Important Hardware Note on XGIMI MoGo 4 Laser Ports:**
+> The MoGo 4 Laser's **USB Type-C port is charging-only (PD 3.0 power input)** and does **not** accept video. Its wired video input is **HDMI**.
+> That means you have **3 clean ways** to connect your iPhone 16 Pro Max:
+
+| Method | Cable Needed? | Laptop Needed? | Latency | Best For |
+| --- | --- | --- | --- | --- |
+| **A · Pure Wi-Fi via AirScreen (AirPlay)** | **None** | **None!** | Low (~80ms) | **Fastest wireless iPhone-only setup tonight!** |
+| **B · Wi-Fi Remote → Google TV Browser** | **None** | Background relay only | Low | Editing on iPhone while wall stays 100% clean (no mirrored UI!) |
+| **C · Wired USB-C → HDMI Adapter** | **USB-C to HDMI adapter + HDMI** | **None!** | **≤ 20ms (Zero Lag!)** | **Smoothest 1080p60 quality &amp; beat sync** |
 
 ### Step 0 — Prepare Your XGIMI MoGo 4 Laser *(Do This First!)*
 1. Mount the MoGo 4 Laser on a **steady tripod or flat table** aimed at your wall or objects.
@@ -94,19 +129,16 @@
 
 ---
 
-### Version 1A — iPhone 16 Pro Max (Wired USB-C → HDMI · Zero Laptop!)
-*Best for zero-lag `1080p60` mapping with no laptop and no Wi-Fi required.*
+### Method A — 100% Wireless Wi-Fi (iPhone 16 Pro Max Only · No Laptop · No Cable!)
+1. On your **XGIMI MoGo 4 Laser (Google TV)**, open the **Google Play Store** and install **AirScreen** (free AirPlay receiver for Google TV) and open it.
+2. Connect both your **iPhone 16 Pro Max** and **MoGo 4 Laser** to the **same Wi-Fi** (or your iPhone Personal Hotspot).
+3. On your **iPhone 16 Pro Max**, swipe down **Control Center → Screen Mirroring → select your MoGo 4 Laser (AirScreen)**.
+4. Open **MoGoMap Studio** from your iPhone Home Screen, rotate your iPhone sideways (**landscape**), tap **Dark Align** to map your wall in pitch black, then tap **Lock &amp; Present**!
 
-1. **Connect hardware**: Plug a USB-C to HDMI adapter into your **iPhone 16 Pro Max**, connect an HDMI cable to the **XGIMI MoGo 4 Laser**, and select the HDMI input on the projector.
-2. **Install the PWA**: Open MoGoMap Studio in **Safari** → tap **Share** → **Add to Home Screen** → launch **MoGoMap** from your Home Screen (removes Safari address bars!).
-3. **Rotate to landscape** so the projector mirrors full widescreen `16:9`.
-4. **Pick a template or draw freestyle**:
-   - Tap **Presets** → pick *New Year's Eve 2027 Show* (or *3D Isometric Cube*, *Fake Rainy Window*, etc.).
-   - Or tap **Layers** → **Quad / Mesh / Trace / Cutout** to map your own walls, frames, speakers, or doorways!
-5. **Align directly on your wall**:
-   - Tap **Align** (crosshair button, top bar) to enter **Live Dark Wall Alignment** — the entire screen turns pitch black except your live projection and circular corner handles.
-   - Drag corners with your finger (the **2.5× magnifying loupe** floats above your fingertip!) or tap **Nudge** for pixel-fine tuning.
-6. **Go Live**: Tap **Lock &amp; Present** (or **Present** in the top bar) — all UI hides cleanly for a pure black `1080p60` laser show! *(Tap anywhere on screen to reveal the Exit button.)*
+### Method B — Wired USB-C → HDMI (iPhone 16 Pro Max Only · Zero Lag `1080p60`)
+1. Plug a **USB-C to HDMI adapter** (e.g., Apple USB-C Digital AV Multiport Adapter or any 4K60 USB-C → HDMI adapter/cable) into your **iPhone 16 Pro Max** and connect HDMI into the **MoGo 4 Laser**.
+2. Switch the MoGo 4 Laser input to **HDMI** and turn **Game Mode ON**.
+3. Open **MoGoMap Studio** from your iPhone Home Screen, rotate sideways, tap **Dark Align** to line up corners directly on your wall, then tap **Lock &amp; Present**!
 
 ---
 

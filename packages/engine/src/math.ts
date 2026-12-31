@@ -712,4 +712,31 @@ export function simplifyFreehandStroke(rawPoints: Point[], epsilon = 0.014, maxP
   return pts.length >= 3 ? pts : rawPoints.slice(0, 3);
 }
 
+/**
+ * Smooth any closed freestyle polygon or cutout mask via Chaikin corner-cutting subdivision,
+ * turning coarse hand-traced corners into silky curved organic silhouettes.
+ */
+export function smoothClosedPolygon(points: Point[], iterations = 2): Point[] {
+  if (points.length < 3 || iterations <= 0) return points;
+  let current = points;
+  const iters = Math.min(3, Math.max(1, Math.round(iterations)));
+  for (let it = 0; it < iters; it++) {
+    // Keep vertex count bounded cleanly for real-time 60fps triangulation
+    if (current.length > 120) break;
+    const next: Point[] = [];
+    const n = current.length;
+    for (let i = 0; i < n; i++) {
+      const a = current[i];
+      const b = current[(i + 1) % n];
+      next.push(
+        { x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 },
+        { x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 },
+      );
+    }
+    current = next;
+  }
+  return current;
+}
+
+
 

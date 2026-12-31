@@ -412,3 +412,75 @@ export function drawTextSource(
 
   ctx.restore();
 }
+
+/**
+ * Draw glowing freestyle finger/mouse laser paint strokes on a transparent-ready canvas.
+ * Uses quadratic midpoint curves for silky smooth handwriting and object outlines!
+ */
+export function drawDoodleSource(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  source: Source,
+): void {
+  ctx.save();
+  ctx.clearRect(0, 0, w, h);
+  const strokes = source.doodleStrokes ?? [];
+  if (strokes.length === 0) {
+    ctx.restore();
+    return;
+  }
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const dim = Math.min(w, h);
+
+  for (const stroke of strokes) {
+    if (!stroke.points || stroke.points.length === 0) continue;
+    const lw = Math.max(2, stroke.width * dim);
+    const drawPath = () => {
+      ctx.beginPath();
+      const pts = stroke.points;
+      if (pts.length === 1) {
+        ctx.arc(pts[0].x * w, pts[0].y * h, lw * 0.5, 0, Math.PI * 2);
+        return true;
+      }
+      ctx.moveTo(pts[0].x * w, pts[0].y * h);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = ((pts[i].x + pts[i + 1].x) * 0.5) * w;
+        const my = ((pts[i].y + pts[i + 1].y) * 0.5) * h;
+        ctx.quadraticCurveTo(pts[i].x * w, pts[i].y * h, mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x * w, last.y * h);
+      return false;
+    };
+
+    // Outer laser neon bloom pass
+    if (stroke.glow) {
+      ctx.save();
+      ctx.strokeStyle = stroke.color;
+      ctx.fillStyle = stroke.color;
+      ctx.shadowColor = stroke.color;
+      ctx.shadowBlur = lw * 2.2;
+      ctx.lineWidth = lw * 1.15;
+      const isDot = drawPath();
+      if (isDot) ctx.fill();
+      else ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crisp bright laser core pass
+    ctx.save();
+    ctx.strokeStyle = stroke.glow ? '#fffdf8' : stroke.color;
+    ctx.fillStyle = stroke.glow ? '#fffdf8' : stroke.color;
+    ctx.lineWidth = stroke.glow ? Math.max(1.5, lw * 0.42) : lw;
+    const isDot = drawPath();
+    if (isDot) ctx.fill();
+    else ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+

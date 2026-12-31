@@ -19,6 +19,7 @@ import {
   subdivideQuadToMesh,
   uid,
   type Cue,
+  type DoodleStroke,
   type Point,
   type Project,
   type ProjectSettings,
@@ -610,6 +611,66 @@ export function useProjectStore() {
     );
   }, [commit]);
 
+  const startBlankFreestyle = useCallback(() => {
+    loadTemplate('blank-freestyle', false);
+  }, [loadTemplate]);
+
+  const ensureDoodleSource = useCallback((): string => {
+    const p = projectRef.current;
+    const sel = p.surfaces.find((s) => s.id === selectedSurfaceId);
+    if (sel?.sourceId) {
+      const src = p.sources.find((x) => x.id === sel.sourceId);
+      if (src?.type === 'doodle') return src.id;
+    }
+    const existing = p.sources.find((x) => x.type === 'doodle');
+    if (existing) {
+      const existingSurf = p.surfaces.find((s) => s.sourceId === existing.id);
+      if (existingSurf) setSelectedSurfaceId(existingSurf.id);
+      return existing.id;
+    }
+    const newSrcId = uid('src');
+    const newSurfId = uid('surf');
+    commit((prev) => {
+      const maxZ = prev.surfaces.reduce((m, s) => Math.max(m, s.zIndex), -1);
+      const src: Source = { id: newSrcId, name: 'Laser Paint Canvas', type: 'doodle', doodleStrokes: [] };
+      const surf = createSurface('quad', 'Freestyle Laser Paint', newSrcId, maxZ + 1, [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+        { x: 0, y: 1 },
+      ]);
+      surf.id = newSurfId;
+      return { ...prev, sources: [...prev.sources, src], surfaces: [...prev.surfaces, surf] };
+    });
+    setSelectedSurfaceId(newSurfId);
+    return newSrcId;
+  }, [commit, selectedSurfaceId]);
+
+  const appendDoodleStroke = useCallback((sourceId: string, stroke: DoodleStroke) => {
+    commit((p) => ({
+      ...p,
+      sources: p.sources.map((s) =>
+        s.id === sourceId ? { ...s, doodleStrokes: [...(s.doodleStrokes ?? []), stroke] } : s,
+      ),
+    }));
+  }, [commit]);
+
+  const undoDoodleStroke = useCallback((sourceId: string) => {
+    commit((p) => ({
+      ...p,
+      sources: p.sources.map((s) =>
+        s.id === sourceId ? { ...s, doodleStrokes: (s.doodleStrokes ?? []).slice(0, -1) } : s,
+      ),
+    }));
+  }, [commit]);
+
+  const clearDoodle = useCallback((sourceId: string) => {
+    commit((p) => ({
+      ...p,
+      sources: p.sources.map((s) => (s.id === sourceId ? { ...s, doodleStrokes: [] } : s)),
+    }));
+  }, [commit]);
+
   const selectedSurface = project.surfaces.find((s) => s.id === selectedSurfaceId) ?? null;
 
   return {
@@ -642,6 +703,11 @@ export function useProjectStore() {
     matchCropToWall,
     applyScenePalette,
     toggleSoloSurface,
+    startBlankFreestyle,
+    ensureDoodleSource,
+    appendDoodleStroke,
+    undoDoodleStroke,
+    clearDoodle,
     addSource,
     addShaderSourceAndAssign,
     updateSource,

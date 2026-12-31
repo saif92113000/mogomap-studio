@@ -12,11 +12,12 @@ import {
   getBounds,
   hexToRgb,
   mat3ToGlColumnMajor,
+  smoothClosedPolygon,
   tessellateSmoothMesh,
   triangulatePolygon,
 } from './math.js';
 import { getNextNewYearTimestamp } from './defaults.js';
-import { drawCountdownSource, drawTestPattern, drawTextSource } from './canvasSources.js';
+import { drawCountdownSource, drawDoodleSource, drawTestPattern, drawTextSource } from './canvasSources.js';
 
 export type MediaElementLookup = (sourceId: string) => HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null;
 
@@ -384,6 +385,18 @@ export class WebGL2Renderer {
       return { tex: cache.tex, invertV: true };
     }
 
+    if (source.type === 'doodle') {
+      const cache = this.getOrCreateCanvasCache(`doodle_${source.id}`, 1280, 720);
+      const strokes = source.doodleStrokes ?? [];
+      const key = `${strokes.length}_${strokes.reduce((acc, st) => acc + st.points.length, 0)}_${strokes[strokes.length - 1]?.color ?? ''}`;
+      if (cache.lastKey !== key) {
+        drawDoodleSource(cache.ctx, 1280, 720, source);
+        this.uploadTexture(cache.tex, cache.canvas);
+        cache.lastKey = key;
+      }
+      return { tex: cache.tex, invertV: true };
+    }
+
     if (source.type === 'image' || source.type === 'video' || source.type === 'camera' || source.type === 'screen') {
       const el = getMediaEl?.(source.id);
       if (!el) return null;
@@ -413,7 +426,8 @@ export class WebGL2Renderer {
 
   private buildMaskTexture(surface: Surface): WebGLTexture {
     const gl = this.gl!;
-    const key = `${JSON.stringify(surface.points)}_${surface.maskInverted}_${surface.maskFeather}`;
+    const pts = surface.smoothPolygon ? smoothClosedPolygon(surface.points, 2) : surface.points;
+    const key = `${JSON.stringify(pts)}_${surface.maskInverted}_${surface.maskFeather}`;
     const existing = this.maskCaches.get(surface.id);
     if (existing && existing.key === key) return existing.tex;
 
@@ -429,7 +443,7 @@ export class WebGL2Renderer {
     const blurPx = Math.max(0, surface.maskFeather * Math.min(w, h));
     const drawPolyPath = () => {
       ctx.beginPath();
-      surface.points.forEach((p, idx) => {
+      pts.forEach((p, idx) => {
         if (idx === 0) ctx.moveTo(p.x * w, p.y * h);
         else ctx.lineTo(p.x * w, p.y * h);
       });
@@ -447,7 +461,7 @@ export class WebGL2Renderer {
       ctx.fillStyle = '#000000';
       ctx.beginPath();
       ctx.rect(-blurPx * 2, -blurPx * 2, w + blurPx * 4, h + blurPx * 4);
-      surface.points.forEach((p, idx) => {
+      pts.forEach((p, idx) => {
         if (idx === 0) ctx.moveTo(p.x * w, p.y * h);
         else ctx.lineTo(p.x * w, p.y * h);
       });
@@ -532,12 +546,13 @@ export class WebGL2Renderer {
         }
       }
     } else if (surface.type === 'polygon' && surface.points.length >= 3) {
-      const b = getBounds(surface.points);
-      for (const p of surface.points) {
+      const polyPts = surface.smoothPolygon ? smoothClosedPolygon(surface.points, 2) : surface.points;
+      const b = getBounds(polyPts);
+      for (const p of polyPts) {
         positions.push(p.x, p.y);
         uvs.push((p.x - b.minX) / b.width, (p.y - b.minY) / b.height);
       }
-      indices = triangulatePolygon(surface.points);
+      indices = triangulatePolygon(polyPts);
     }
 
     gl.bindVertexArray(this.dynVao);

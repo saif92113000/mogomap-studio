@@ -103,6 +103,8 @@ interface SharedProps {
   onToggleSolo: (id: string) => void;
   onTapBpm: () => void;
   onResyncBpm: () => void;
+  onStartBlankCanvas: () => void;
+  onStartLaserPaint: () => void;
   onAddSource: (src: Source, assignToSelected?: boolean) => void;
   onAddShaderAndAssign: (shaderId: string, name: string, colorA?: string, colorB?: string) => void;
   onUpdateSource: (id: string, patch: Partial<Source>) => void;
@@ -126,6 +128,8 @@ export const SurfacesView: React.FC<SharedProps> = ({
   onSelectSurface,
   onAddSurface,
   onStartDraw,
+  onStartBlankCanvas,
+  onStartLaserPaint,
   onUpdateSurface,
   onDuplicateSurface,
   onDeleteSurface,
@@ -149,8 +153,16 @@ export const SurfacesView: React.FC<SharedProps> = ({
     <>
       <div className="section-card">
         <div className="section-header">
-          <span>Freestyle Shapes &amp; Masks</span>
+          <span>Freestyle Canvas &amp; Shapes</span>
           <span style={{ color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>{project.surfaces.length}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 5 }}>
+          <button type="button" className="btn btn-xs" style={{ flex: 1 }} onClick={onStartBlankCanvas}>
+            <Plus size={12} /> Blank Canvas
+          </button>
+          <button type="button" className="btn btn-xs btn-active" style={{ flex: 1 }} onClick={onStartLaserPaint}>
+            <Brush size={12} /> Laser Paint
+          </button>
         </div>
         <div className="add-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
           <button type="button" className="add-tile" onClick={() => onAddSurface('quad')}>
@@ -1036,6 +1048,14 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
           <div className="section-header">
             <span>Polygon Vertices</span>
             <span style={{ fontFamily: 'var(--font-mono)' }}>{selectedSurface.points.length} pts</span>
+          </div>
+          <div className="toggle-row">
+            <span>Smooth Organic Curves</span>
+            <button
+              type="button"
+              className={`toggle-switch ${selectedSurface.smoothPolygon ? 'on' : ''}`}
+              onClick={() => onUpdateSurface(selectedSurface.id, { smoothPolygon: !selectedSurface.smoothPolygon }, true)}
+            />
           </div>
           <div style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
             Tip: Tap any cyan midpoint dot on the canvas to split an edge!

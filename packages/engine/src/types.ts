@@ -12,12 +12,20 @@ export type SourceType =
   | 'image'
   | 'video'
   | 'youtube'
+  | 'doodle'
   | 'camera'
   | 'screen'
   | 'color'
   | 'test-pattern'
   | 'countdown'
   | 'text';
+
+export interface DoodleStroke {
+  color: string;
+  width: number; // 0.003..0.04 normalized brush radius
+  glow: boolean;
+  points: Point[];
+}
 
 export type TestPatternType =
   | 'alignment-grid'
@@ -92,6 +100,8 @@ export interface Surface {
   meshRows: number;
   /** When true, mesh control points are Catmull-Rom bicubic subdivided into silky curves */
   smoothMesh?: boolean;
+  /** When true, polygon / mask edges are Chaikin corner-cut into silky organic curves */
+  smoothPolygon?: boolean;
   /** Mask options (only used when type === 'mask') */
   maskInverted: boolean;
   maskFeather: number; // 0..0.15 normalized blur radius
@@ -129,6 +139,8 @@ export interface Source {
   countdownCelebrationText?: string;
   /** Strictly validated 11-char YouTube Video ID (warped via CSS3D homography) */
   youtubeVideoId?: string;
+  /** Freestyle hand-painted neon laser strokes (0..1 normalized coordinates) */
+  doodleStrokes?: DoodleStroke[];
 }
 
 export interface CueSurfaceOverride {

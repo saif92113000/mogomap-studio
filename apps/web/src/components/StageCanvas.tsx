@@ -6,6 +6,7 @@ import {
   simplifyFreehandStroke,
   WebGL2Renderer,
   type AudioMetrics,
+  type DoodleStroke,
   type Point,
   type Project,
   type SnapGuide,
@@ -23,6 +24,8 @@ import {
   Maximize2,
   Move,
   RotateCcw,
+  Trash2,
+  Undo2,
   X,
   ZoomIn,
   ZoomOut,
@@ -46,6 +49,11 @@ interface StageCanvasProps {
   drawMode: DrawToolMode | null;
   onFinishDraw: (type: SurfaceType, points: Point[]) => void;
   onCancelDraw: () => void;
+  paintSourceId: string | null;
+  onAppendDoodleStroke: (sourceId: string, stroke: DoodleStroke) => void;
+  onUndoDoodle: (sourceId: string) => void;
+  onClearDoodle: (sourceId: string) => void;
+  onExitPaint: () => void;
   showHandles: boolean;
   liveAlignMode: boolean;
   onExitLiveAlign: () => void;
@@ -57,7 +65,7 @@ interface StageCanvasProps {
 }
 
 interface DragState {
-  kind: 'vertex' | 'surface' | 'pan' | 'freehand';
+  kind: 'vertex' | 'surface' | 'pan' | 'freehand' | 'paint';
   surfaceId?: string;
   vertexIndex?: number;
   startClientX: number;
@@ -66,6 +74,8 @@ interface DragState {
   initialPan?: { x: number; y: number };
   isTouch?: boolean;
 }
+
+const PAINT_COLORS = ['#ffd25a', '#ff6b2b', '#22d3ee', '#00f0b5', '#ffffff', '#f43f5e'];
 
 export const StageCanvas: React.FC<StageCanvasProps> = ({
   project,
@@ -81,6 +91,11 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   drawMode,
   onFinishDraw,
   onCancelDraw,
+  paintSourceId,
+  onAppendDoodleStroke,
+  onUndoDoodle,
+  onClearDoodle,
+  onExitPaint,
   showHandles,
   liveAlignMode,
   onExitLiveAlign,
@@ -108,6 +123,8 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   const [nudgeWhole, setNudgeWhole] = useState(false);
   const [showNudge, setShowNudge] = useState(false);
   const [loupe, setLoupe] = useState<{ x: number; y: number; normX: number; normY: number } | null>(null);
+  const [paintColor, setPaintColor] = useState('#ffd25a');
+  const [paintWidth, setPaintWidth] = useState(0.012);
 
   const dragRef = useRef<DragState | null>(null);
   const aspect = project.settings.resolution.width / Math.max(project.settings.resolution.height, 1);
@@ -203,6 +220,20 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const norm = clientToNorm(e.clientX, e.clientY);
 
+    // Freestyle Live Laser Paint mode (draw glowing neon strokes directly on your wall!)
+    if (paintSourceId) {
+      const p0 = { x: Math.max(0, Math.min(1, norm.x)), y: Math.max(0, Math.min(1, norm.y)) };
+      setDraftPoints([p0]);
+      dragRef.current = {
+        kind: 'paint',
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        initialPoints: [p0],
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+
     // Freestyle click-to-draw polygon / mask mode
     if (drawMode === 'polygon' || drawMode === 'mask') {
       setDraftPoints((prev) => [...prev, { x: Math.max(0, Math.min(1, norm.x)), y: Math.max(0, Math.min(1, norm.y)) }]);
@@ -226,7 +257,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     if (!showHandles) return;
 
     const isTouch = e.pointerType === 'touch';
-    const hitRadiusNorm = (isTouch ? 24 : 13) / Math.max(stageSize.w * zoom, 200);
+    const hitRadiusNorm = (isTouch ? 28 : 13) / Math.max(stageSize.w * zoom, 200);
 
     // 1. Check vertex handle hit on selected surface first (then all visible unlocked)
     const surfacesDesc = [...project.surfaces].sort((a, b) => b.zIndex - a.zIndex);
@@ -302,11 +333,11 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
     const drag = dragRef.current;
     if (!drag) return;
 
-    if (drag.kind === 'freehand' && drag.initialPoints) {
+    if ((drag.kind === 'freehand' || drag.kind === 'paint') && drag.initialPoints) {
       const raw = clientToNorm(e.clientX, e.clientY);
       const pt = { x: Math.max(0, Math.min(1, raw.x)), y: Math.max(0, Math.min(1, raw.y)) };
       const last = drag.initialPoints[drag.initialPoints.length - 1];
-      if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.008) {
+      if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.005) {
         drag.initialPoints.push(pt);
         setDraftPoints([...drag.initialPoints]);
       }
@@ -357,6 +388,20 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   };
 
   const handlePointerUp = () => {
+    if (dragRef.current?.kind === 'paint' && dragRef.current.initialPoints && paintSourceId) {
+      const pts = dragRef.current.initialPoints;
+      dragRef.current = null;
+      setDraftPoints([]);
+      if (pts.length >= 1) {
+        onAppendDoodleStroke(paintSourceId, {
+          color: paintColor,
+          width: paintWidth,
+          glow: true,
+          points: pts,
+        });
+      }
+      return;
+    }
     if (dragRef.current?.kind === 'freehand' && dragRef.current.initialPoints && drawMode) {
       const rawPts = dragRef.current.initialPoints;
       dragRef.current = null;
@@ -545,8 +590,45 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
         </div>
       )}
 
-      {/* Top Floating Telemetry HUD (hidden during Live Dark Align so wall stays pitch black) */}
-      {!liveAlignMode && (
+      {/* Freestyle Live Laser Paint Floating Toolbar */}
+      {paintSourceId && (
+        <div className="paint-bar" onPointerDown={(e) => e.stopPropagation()}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700, color: 'var(--accent-gold)' }}>
+            LASER PAINT
+          </span>
+          {PAINT_COLORS.map((col) => (
+            <button
+              key={col}
+              type="button"
+              className={`paint-dot ${paintColor === col ? 'active' : ''}`}
+              style={{ background: col }}
+              onClick={() => setPaintColor(col)}
+              title={`Brush color ${col}`}
+            />
+          ))}
+          <button
+            type="button"
+            className="btn btn-xs"
+            style={{ fontFamily: 'var(--font-mono)' }}
+            onClick={() => setPaintWidth((w) => (w < 0.009 ? 0.014 : w < 0.02 ? 0.026 : 0.006))}
+            title="Cycle brush thickness"
+          >
+            {paintWidth < 0.009 ? 'S' : paintWidth < 0.02 ? 'M' : 'L'}
+          </button>
+          <button type="button" className="btn btn-xs" onClick={() => onUndoDoodle(paintSourceId)} title="Undo stroke">
+            <Undo2 size={12} />
+          </button>
+          <button type="button" className="btn btn-xs btn-danger-ghost" onClick={() => onClearDoodle(paintSourceId)} title="Clear paint">
+            <Trash2 size={12} />
+          </button>
+          <button type="button" className="btn btn-xs btn-primary" onClick={onExitPaint}>
+            <Check size={12} /> Done
+          </button>
+        </div>
+      )}
+
+      {/* Top Floating Telemetry HUD (hidden during Live Dark Align & Paint so canvas stays clean) */}
+      {!liveAlignMode && !paintSourceId && (
       <div className="stage-hud-top">
         <div className="hud-pill">
           <span className="status-dot online" />
@@ -673,7 +755,17 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
           {/* All Surface Wireframes & Handles */}
           {[...project.surfaces].sort((a, b) => a.zIndex - b.zIndex).map(renderSurfaceOverlay)}
 
-          {/* Draft Freestyle Polygon */}
+          {/* Draft Freestyle Polygon or Live Laser Paint Stroke */}
+          {paintSourceId && draftPoints.length > 0 && (
+            <polyline
+              points={draftPoints.map((p) => `${p.x * svgW},${p.y * 100}`).join(' ')}
+              fill="none"
+              stroke={paintColor}
+              strokeWidth={paintWidth * 100}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
           {drawMode && draftPoints.length > 0 && (
             <g>
               <polyline

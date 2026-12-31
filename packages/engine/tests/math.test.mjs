@@ -18,6 +18,7 @@ import {
   resampleMesh,
   SHADER_LIBRARY,
   simplifyFreehandStroke,
+  smoothClosedPolygon,
   subdivideQuadToMesh,
   tessellateSmoothMesh,
   triangulatePolygon,
@@ -202,6 +203,15 @@ test('computeCssMatrix3d outputs valid matrix3d and simplifyFreehandStroke reduc
   });
   const simplified = simplifyFreehandStroke(noisy, 0.012, 24);
   assert.ok(simplified.length >= 4 && simplified.length <= 24);
+
+  const square = [
+    { x: 0.2, y: 0.2 },
+    { x: 0.8, y: 0.2 },
+    { x: 0.8, y: 0.8 },
+    { x: 0.2, y: 0.8 },
+  ];
+  const smooth = smoothClosedPolygon(square, 2);
+  assert.equal(smooth.length, 16);
 });
 
 

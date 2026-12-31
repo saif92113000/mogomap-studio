@@ -9,14 +9,18 @@ import {
   type SurfaceType,
 } from '@mogomap/engine';
 import {
+  Brush,
   Code2,
+  Crosshair,
   FolderKanban,
   Layers,
   ListVideo,
   Move,
   Play,
+  Plus,
   Sliders,
   Sparkles,
+  Undo2,
   X,
 } from 'lucide-react';
 import { useProjectStore } from './store/useProjectStore';
@@ -61,6 +65,7 @@ const StudioApp: React.FC = () => {
   const [rightTab, setRightTab] = useState<RightTab>('transform');
   const [mobileTab, setMobileTab] = useState<MobileTab>('none');
   const [drawMode, setDrawMode] = useState<DrawToolMode | null>(null);
+  const [paintSourceId, setPaintSourceId] = useState<string | null>(null);
   const [showHandles, setShowHandles] = useState(true);
   const [liveAlignMode, setLiveAlignMode] = useState(false);
   const [presentMode, setPresentMode] = useState(false);
@@ -312,6 +317,20 @@ const StudioApp: React.FC = () => {
     onToggleSolo: store.toggleSoloSurface,
     onTapBpm: handleTapBpm,
     onResyncBpm: handleResyncBpm,
+    onStartBlankCanvas: () => {
+      setPaintSourceId(null);
+      setDrawMode(null);
+      store.startBlankFreestyle();
+      setMobileTab('none');
+      showToast('Blank Freestyle Canvas ready — Trace, Paint, or add shapes!');
+    },
+    onStartLaserPaint: () => {
+      const id = store.ensureDoodleSource();
+      setDrawMode(null);
+      setMobileTab('none');
+      setPaintSourceId(id);
+      showToast('Laser Paint active — draw with your finger right onto your wall!');
+    },
     onAddSource: store.addSource,
     onAddShaderAndAssign: store.addShaderSourceAndAssign,
     onUpdateSource: store.updateSource,
@@ -349,6 +368,7 @@ const StudioApp: React.FC = () => {
         onToggleAudio={() => void toggleAudio()}
         onTapBpm={handleTapBpm}
         onEnterLiveAlign={() => {
+          setPaintSourceId(null);
           setShowHandles(true);
           setMobileTab('none');
           setLiveAlignMode(true);
@@ -357,10 +377,55 @@ const StudioApp: React.FC = () => {
         onOpenConnect={() => setOpenModal('connect')}
         onOpenProjectorSetup={() => setOpenModal('projector')}
         onEnterPresent={() => {
+          setPaintSourceId(null);
           setLiveAlignMode(false);
           setPresentMode(true);
         }}
       />
+
+      {/* iPhone 16 Pro Max 1-Tap Quick Freestyle Action Strip */}
+      {!liveAlignMode && (
+        <div className="mobile-quickbar">
+          <button type="button" className="btn" onClick={sharedProps.onStartBlankCanvas}>
+            <Plus size={12} /> Blank
+          </button>
+          <button
+            type="button"
+            className={`btn ${drawMode === 'freehand-polygon' ? 'btn-active' : ''}`}
+            onClick={() => {
+              setPaintSourceId(null);
+              sharedProps.onStartDraw('freehand-polygon');
+            }}
+          >
+            <Brush size={12} style={{ color: 'var(--accent-gold)' }} /> Trace
+          </button>
+          <button
+            type="button"
+            className={`btn ${paintSourceId ? 'btn-active' : ''}`}
+            onClick={() => {
+              if (paintSourceId) setPaintSourceId(null);
+              else sharedProps.onStartLaserPaint();
+            }}
+          >
+            <Sparkles size={12} style={{ color: 'var(--accent)' }} /> Paint
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setPaintSourceId(null);
+              setShowHandles(true);
+              setMobileTab('none');
+              setLiveAlignMode(true);
+            }}
+          >
+            <Crosshair size={12} style={{ color: 'var(--accent-cyan)' }} /> Dark Align
+          </button>
+          <button type="button" className="btn" disabled={!store.canUndo} onClick={store.undo}>
+            <Undo2 size={12} /> Undo
+          </button>
+        </div>
+      )}
 
       <div className={`studio-body ${mobileTab !== 'none' && !liveAlignMode ? 'sheet-open' : ''}`}>
         {/* Desktop Left Studio Panel */}
@@ -406,7 +471,12 @@ const StudioApp: React.FC = () => {
             showToast(`Created freestyle ${type} (${pts.length} pts)`);
           }}
           onCancelDraw={() => setDrawMode(null)}
-          showHandles={showHandles || liveAlignMode}
+          paintSourceId={paintSourceId}
+          onAppendDoodleStroke={store.appendDoodleStroke}
+          onUndoDoodle={store.undoDoodleStroke}
+          onClearDoodle={store.clearDoodle}
+          onExitPaint={() => setPaintSourceId(null)}
+          showHandles={(showHandles || liveAlignMode) && !paintSourceId}
           liveAlignMode={liveAlignMode}
           onExitLiveAlign={() => setLiveAlignMode(false)}
           onLockToPresent={() => {

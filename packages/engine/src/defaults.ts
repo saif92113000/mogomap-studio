@@ -236,6 +236,7 @@ const VALID_SOURCE_TYPES = new Set([
   'image',
   'video',
   'youtube',
+  'doodle',
   'camera',
   'screen',
   'color',
@@ -409,6 +410,19 @@ export function parseProjectJson(json: string): Project | null {
             ? item.countdownCelebrationText.slice(0, 120)
             : undefined,
         youtubeVideoId: extractYouTubeVideoId(item.youtubeVideoId) ?? undefined,
+        doodleStrokes: Array.isArray(item.doodleStrokes)
+          ? item.doodleStrokes.slice(0, 120).map((st) => ({
+              color: safeHex(st?.color, '#ffd25a'),
+              width: finiteNum(st?.width, 0.012, 0.002, 0.06),
+              glow: st?.glow !== false,
+              points: Array.isArray(st?.points)
+                ? st.points.slice(0, 400).map((pt) => ({
+                    x: finiteNum(pt?.x, 0.5, 0, 1),
+                    y: finiteNum(pt?.y, 0.5, 0, 1),
+                  }))
+                : [],
+            }))
+          : undefined,
       });
       return acc;
     }, []);
@@ -442,6 +456,7 @@ export function parseProjectJson(json: string): Project | null {
         meshCols: Math.round(finiteNum(item.meshCols, 4, 1, 16)),
         meshRows: Math.round(finiteNum(item.meshRows, 4, 1, 16)),
         smoothMesh: item.smoothMesh !== false,
+        smoothPolygon: Boolean(item.smoothPolygon),
         maskInverted: Boolean(item.maskInverted),
         maskFeather: finiteNum(item.maskFeather, 0.015, 0, 0.2),
         fx: createDefaultFX({

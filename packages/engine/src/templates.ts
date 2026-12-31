@@ -185,6 +185,41 @@ export const MAPPING_TEMPLATES: MappingTemplate[] = [
     },
   },
   {
+    id: 'blank-freestyle',
+    name: 'Blank Freestyle Canvas (Start from Scratch)',
+    category: 'Home',
+    description:
+      'Pure black empty canvas with a live Laser Paint layer ready — trace any real wall object, paint glowing neon strokes, or map custom polygons & YouTube freely.',
+    tags: ['Freestyle', 'Blank Canvas', 'Laser Paint', 'Trace'],
+    createProject: () => {
+      const paintSrc: Source = {
+        id: uid('src'),
+        name: 'Laser Paint Canvas',
+        type: 'doodle',
+        doodleStrokes: [],
+      };
+      const auroraSrc = createShaderSource('aurora', 'Aurora Laser', '#00f0b5', '#ff6b2b');
+      const bricksSrc = createShaderSource('bricks', 'Neon Bricks', '#ff6b2b', '#22d3ee');
+      const paintCanvas = createSurface(
+        'quad',
+        'Freestyle Laser Paint',
+        paintSrc.id,
+        0,
+        [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 1, y: 1 },
+          { x: 0, y: 1 },
+        ],
+      );
+      return {
+        sources: [paintSrc, auroraSrc, bricksSrc],
+        surfaces: [paintCanvas],
+        cues: [],
+      };
+    },
+  },
+  {
     id: 'cube-3d',
     name: '3D Isometric Cube / Box',
     category: 'Architectural',

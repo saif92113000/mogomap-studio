@@ -1,16 +1,22 @@
 appId: com.mogomap.studio
 productName: MoGoMap Studio
 copyright: Copyright © 2026 MoGoMap Studio
+npmRebuild: false
+buildDependenciesFromSource: false
 directories:
   output: release
+  buildResources: build
 files:
-  - dist/**/*
+  - dist/main.js
+  - dist/preload.js
   - package.json
+  - "!node_modules/**/*"
   - from: ../web/dist
     to: web
     filter:
       - "**/*"
 win:
+  signAndEditExecutable: false
   target:
     - target: nsis
       arch:
@@ -19,7 +25,7 @@ win:
       arch:
         - x64
   artifactName: MoGoMap-Studio-${version}-${arch}-${target}.${ext}
-  icon: ../web/public/icons/icon.ico
+  icon: build/icon.ico
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
