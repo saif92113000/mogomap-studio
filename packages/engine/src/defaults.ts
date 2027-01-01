@@ -68,6 +68,12 @@ export const SCENE_PALETTES: ScenePalette[] = [
   { id: 'royal-sunset', name: 'Royal Dusk', colorA: '#f43f5e', colorB: '#fbbf24', borderColor: '#fbbf24' },
   { id: 'lunar-ice', name: 'Lunar Ice', colorA: '#e8eef5', colorB: '#60a5fa', borderColor: '#e8eef5' },
   { id: 'mono-white', name: 'Pure Laser', colorA: '#ffffff', colorB: '#94a3b8', borderColor: '#ffffff' },
+  { id: 'tron-legacy', name: 'Tron Legacy', colorA: '#00f0ff', colorB: '#ff6a00', borderColor: '#00f0ff' },
+  { id: 'matrix-core', name: 'Matrix Core', colorA: '#00ff66', colorB: '#008f39', borderColor: '#00ff66' },
+  { id: 'cyberpunk-2077', name: 'Cyberpunk 2077', colorA: '#ff007f', colorB: '#00f0ff', borderColor: '#ff007f' },
+  { id: 'psychedelic-prism', name: 'Psychedelic', colorA: '#ff00e5', colorB: '#00ffcc', borderColor: '#ff00e5' },
+  { id: 'starry-gallery', name: 'Fine Art Gold', colorA: '#fbbf24', colorB: '#2563eb', borderColor: '#fbbf24' },
+  { id: 'soft-pastel', name: 'Soft Pastel', colorA: '#f472b6', colorB: '#60a5fa', borderColor: '#a78bfa' },
 ];
 
 export interface YouTubePreset {
@@ -130,6 +136,12 @@ export function createDefaultFX(overrides?: Partial<SurfaceFX>): SurfaceFX {
     rotation: 0,
     flipX: false,
     flipY: false,
+    kaleido: 0,
+    glitch: 0,
+    scanlines: 0,
+    glow: 0,
+    strobe: 0,
+    invert: false,
     ...overrides,
   };
 }
@@ -162,6 +174,7 @@ export function createDefaultSettings(overrides?: Partial<ProjectSettings>): Pro
     autoAdvanceSec: 12,
     activeCueId: null,
     uiMode: 'studio',
+    uiTheme: 'dark',
     aiEnabled: true,
     spatialCalibrationEnabled: true,
     autoVjEnabled: false,
@@ -437,6 +450,7 @@ export function parseProjectJson(json: string): Project | null {
       autoAdvanceSec: Math.round(finiteNum(rawSettings.autoAdvanceSec, 12, 3, 300)),
       activeCueId: typeof rawSettings.activeCueId === 'string' ? safeStr(rawSettings.activeCueId, '', 80) : null,
       uiMode: rawSettings.uiMode === 'easy' ? 'easy' : 'studio',
+      uiTheme: rawSettings.uiTheme === 'soft-aura' ? 'soft-aura' : 'dark',
       aiEnabled: rawSettings.aiEnabled !== false,
       spatialCalibrationEnabled: rawSettings.spatialCalibrationEnabled !== false,
       autoVjEnabled: Boolean(rawSettings.autoVjEnabled),
@@ -641,6 +655,12 @@ export function parseProjectJson(json: string): Project | null {
           rotation: finiteNum(rawFx.rotation, 0, -360, 360),
           flipX: Boolean(rawFx.flipX),
           flipY: Boolean(rawFx.flipY),
+          kaleido: Math.round(finiteNum(rawFx.kaleido, 0, 0, 12)),
+          glitch: finiteNum(rawFx.glitch, 0, 0, 1),
+          scanlines: finiteNum(rawFx.scanlines, 0, 0, 1),
+          glow: finiteNum(rawFx.glow, 0, 0, 1.5),
+          strobe: finiteNum(rawFx.strobe, 0, 0, 1),
+          invert: Boolean(rawFx.invert),
         }),
       });
       return acc;

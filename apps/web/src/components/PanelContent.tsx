@@ -934,16 +934,32 @@ export const SourcesView: React.FC<SharedProps> = ({
         </div>
       </div>
 
-      {/* Built-in 32 Live GPU Visuals & Architectural Textures */}
+      {/* Built-in Live GPU Visuals & Architectural Textures */}
       <div className="section-card">
         <div className="section-header">
-          <span>Live GPU Visuals &amp; Textures</span>
+          <span>Live GPU Visuals &amp; Artwork</span>
           <span style={{ color: 'var(--accent-gold)', fontFamily: 'var(--font-mono)' }}>
             {filteredShaders.length}/{SHADER_LIBRARY.length}
           </span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          {(['All', 'Party', 'Texture', 'Laser Filter', 'Ambient', 'Geometric', 'Nature', 'Audio'] as const).map((cat) => (
+          {(
+            [
+              'All',
+              'Tron',
+              'Matrix',
+              'Cyberpunk',
+              'Psychedelic',
+              'Artwork',
+              'Party',
+              'Ambient',
+              'Texture',
+              'Laser Filter',
+              'Geometric',
+              'Nature',
+              'Audio',
+            ] as const
+          ).map((cat) => (
             <button
               key={cat}
               type="button"
@@ -1355,6 +1371,7 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
   selectedVertexIndex,
   onUpdateSurface,
   onUpdateSurfaceFx,
+  onUpdateSettings,
   onConvertQuadToMesh,
   onTransformSurface,
   onInsertPolygonVertex,
@@ -1442,10 +1459,10 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
           <button type="button" className="btn btn-xs" onClick={() => onTransformSurface(selectedSurface.id, 'rotateL')} title="Rotate -5°">
-            <RotateCcw size={12} />
+            <RotateCcw size={12} /> -5°
           </button>
           <button type="button" className="btn btn-xs" onClick={() => onTransformSurface(selectedSurface.id, 'rotateR')} title="Rotate +5°">
-            <RotateCw size={12} />
+            <RotateCw size={12} /> +5°
           </button>
           <button type="button" className="btn btn-xs" onClick={() => onTransformSurface(selectedSurface.id, 'scaleDown')} title="Shrink">
             <ZoomOut size={12} />
@@ -1455,9 +1472,148 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
           </button>
         </div>
 
+        {/* Precision Geometry Symmetry & Alignment */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              const pts = selectedSurface.points;
+              const cx = pts.reduce((a, p) => a + p.x, 0) / Math.max(pts.length, 1);
+              const cy = pts.reduce((a, p) => a + p.y, 0) / Math.max(pts.length, 1);
+              onUpdateSurface(
+                selectedSurface.id,
+                { points: pts.map((p) => ({ x: p.x + (0.5 - cx), y: p.y + (0.5 - cy) })) },
+                true,
+              );
+              onToast('Centered surface on 16:9 canvas');
+            }}
+            title="Center surface horizontally & vertically"
+          >
+            Center
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              const pts = selectedSurface.points;
+              const cx = pts.reduce((a, p) => a + p.x, 0) / Math.max(pts.length, 1);
+              onUpdateSurface(
+                selectedSurface.id,
+                { points: pts.map((p) => ({ x: cx - (p.x - cx), y: p.y })) },
+                true,
+              );
+              onToast('Mirrored surface geometry horizontally');
+            }}
+            title="Flip surface geometry left-to-right"
+          >
+            Flip H
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              const pts = selectedSurface.points;
+              const cy = pts.reduce((a, p) => a + p.y, 0) / Math.max(pts.length, 1);
+              onUpdateSurface(
+                selectedSurface.id,
+                { points: pts.map((p) => ({ x: p.x, y: cy - (p.y - cy) })) },
+                true,
+              );
+              onToast('Flipped surface geometry vertically');
+            }}
+            title="Flip surface geometry top-to-bottom"
+          >
+            Flip V
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              if (selectedSurface.type === 'quad' || selectedSurface.type === 'circle') {
+                onUpdateSurface(
+                  selectedSurface.id,
+                  {
+                    points: [
+                      { x: 0, y: 0 },
+                      { x: 1, y: 0 },
+                      { x: 1, y: 1 },
+                      { x: 0, y: 1 },
+                    ],
+                  },
+                  true,
+                );
+                onToast('Expanded to Full 16:9 Projector Wall');
+              } else {
+                onTransformSurface(selectedSurface.id, 'reset');
+              }
+            }}
+            title="Fit full 16:9 projector wall"
+          >
+            Full Wall
+          </button>
+        </div>
+
         <button type="button" className="btn btn-sm" onClick={() => onTransformSurface(selectedSurface.id, 'reset')}>
           Reset Geometry Frame
         </button>
+      </div>
+
+      {/* Projector Optics & Laser Calibration (MoGo 4 Laser Optics) */}
+      <div className="section-card">
+        <div className="section-header">
+          <span>Projector Optics &amp; Calibration</span>
+          <span style={{ color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', fontSize: 10 }}>
+            {project.settings.resolution.width}×{project.settings.resolution.height}
+          </span>
+        </div>
+        <div className="toggle-row">
+          <span>BT.2020 Triple-Laser Boost</span>
+          <button
+            type="button"
+            className={`toggle-switch ${project.settings.bt2020Boost ? 'on' : ''}`}
+            onClick={() => onUpdateSettings({ bt2020Boost: !project.settings.bt2020Boost })}
+          />
+        </div>
+        <div className="field">
+          <div className="field-row">
+            <span className="field-label">DLP Black-Floor Clamp</span>
+            <span className="field-value">{Math.round(project.settings.blackFloorClamp * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            className="slider"
+            min={0}
+            max={0.12}
+            step={0.005}
+            value={project.settings.blackFloorClamp}
+            onChange={(e) => onUpdateSettings({ blackFloorClamp: parseFloat(e.target.value) })}
+          />
+        </div>
+        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>Optical Focus &amp; Alignment Charts</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {(
+            [
+              [null, 'Live'],
+              ['mogo4-focus', 'Focus'],
+              ['alignment-grid', 'Grid'],
+              ['checkerboard', 'Checker'],
+              ['crosshair', 'Crosshair'],
+            ] as const
+          ).map(([pat, label]) => (
+            <button
+              key={label}
+              type="button"
+              className={`btn btn-xs ${project.settings.outputTestPattern === pat ? 'btn-active-cyan' : ''}`}
+              onClick={() => {
+                onUpdateSettings({ outputTestPattern: pat });
+                onToast(pat ? `Optics Chart: ${label}` : 'Returned to live show');
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Mesh Warping + Smooth Bicubic Curves */}
@@ -2160,6 +2316,208 @@ export const InspectorFxView: React.FC<SharedProps> = ({
               <span className="palette-name">{pal.name}</span>
             </button>
           ))}
+        </div>
+      </div>
+
+      {/* Live GPU Post-FX & 1-Tap FX Macros (Works on ANY Shader, Video, Image, Artwork!) */}
+      <div className="section-card">
+        <div className="section-header">
+          <span style={{ color: 'var(--accent-cyan)' }}>Live GPU Post-FX Deck</span>
+          <button
+            type="button"
+            className="btn btn-xs btn-ghost"
+            onClick={() => {
+              onUpdateSurfaceFx(
+                selectedSurface.id,
+                { kaleido: 0, glitch: 0, scanlines: 0, glow: 0, strobe: 0, invert: false, hue: 0, saturation: 1 },
+                true,
+              );
+              onToast('Reset GPU Post-FX');
+            }}
+          >
+            Reset FX
+          </button>
+        </div>
+
+        {/* 1-Tap Signature FX Presets */}
+        <div className="fx-preset-grid">
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              onUpdateSurfaceFx(
+                selectedSurface.id,
+                {
+                  glow: 0.55,
+                  scanlines: 0.3,
+                  glitch: 0,
+                  kaleido: 0,
+                  invert: false,
+                  border: { ...border, enabled: true, color: '#00f0ff', animated: true },
+                },
+                true,
+              );
+              onToast('Applied Tron Neon FX');
+            }}
+          >
+            Tron Glow
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              onUpdateSurfaceFx(
+                selectedSurface.id,
+                {
+                  glow: 0.35,
+                  scanlines: 0.55,
+                  glitch: 0.2,
+                  kaleido: 0,
+                  invert: false,
+                  border: { ...border, enabled: true, color: '#00ff66', animated: true },
+                },
+                true,
+              );
+              onToast('Applied Matrix CRT FX');
+            }}
+          >
+            Matrix CRT
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              onUpdateSurfaceFx(
+                selectedSurface.id,
+                {
+                  glitch: 0.52,
+                  glow: 0.65,
+                  scanlines: 0.28,
+                  kaleido: 0,
+                  invert: false,
+                  border: { ...border, enabled: true, color: '#ff007f', animated: true },
+                },
+                true,
+              );
+              onToast('Applied Cyberpunk Glitch FX');
+            }}
+          >
+            Cyber Glitch
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              onUpdateSurfaceFx(
+                selectedSurface.id,
+                {
+                  kaleido: 6,
+                  glow: 0.6,
+                  saturation: 1.55,
+                  glitch: 0,
+                  scanlines: 0,
+                  invert: false,
+                },
+                true,
+              );
+              onToast('Applied Psychedelic 6× Kaleido FX');
+            }}
+          >
+            Psychedelic 6×
+          </button>
+        </div>
+
+        {/* Kaleidoscope Mirror Segments */}
+        <div className="field">
+          <div className="field-row">
+            <span className="field-label">Kaleidoscope Mirror</span>
+            <span className="field-value">{(fx.kaleido ?? 0) >= 2 ? `${fx.kaleido}×` : 'Off'}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4 }}>
+            {[0, 3, 4, 6, 8].map((seg) => (
+              <button
+                key={seg}
+                type="button"
+                className={`btn btn-xs ${(fx.kaleido ?? 0) === seg ? 'btn-active-cyan' : ''}`}
+                onClick={() => onUpdateSurfaceFx(selectedSurface.id, { kaleido: seg }, true)}
+              >
+                {seg === 0 ? 'Off' : `${seg}×`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="field">
+          <div className="field-row">
+            <span className="field-label">Chromatic RGB Glitch</span>
+            <span className="field-value">{Math.round((fx.glitch ?? 0) * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            className="slider"
+            min={0}
+            max={1}
+            step={0.02}
+            value={fx.glitch ?? 0}
+            onChange={(e) => onUpdateSurfaceFx(selectedSurface.id, { glitch: parseFloat(e.target.value) })}
+          />
+        </div>
+
+        <div className="field">
+          <div className="field-row">
+            <span className="field-label">CRT / Tron Scanlines</span>
+            <span className="field-value">{Math.round((fx.scanlines ?? 0) * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            className="slider"
+            min={0}
+            max={1}
+            step={0.02}
+            value={fx.scanlines ?? 0}
+            onChange={(e) => onUpdateSurfaceFx(selectedSurface.id, { scanlines: parseFloat(e.target.value) })}
+          />
+        </div>
+
+        <div className="field">
+          <div className="field-row">
+            <span className="field-label">Laser Glow / Bloom</span>
+            <span className="field-value">{Math.round((fx.glow ?? 0) * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            className="slider"
+            min={0}
+            max={1.5}
+            step={0.05}
+            value={fx.glow ?? 0}
+            onChange={(e) => onUpdateSurfaceFx(selectedSurface.id, { glow: parseFloat(e.target.value) })}
+          />
+        </div>
+
+        <div className="field">
+          <div className="field-row">
+            <span className="field-label">Beat Strobe Pulse</span>
+            <span className="field-value">{Math.round((fx.strobe ?? 0) * 100)}%</span>
+          </div>
+          <input
+            type="range"
+            className="slider"
+            min={0}
+            max={1}
+            step={0.05}
+            value={fx.strobe ?? 0}
+            onChange={(e) => onUpdateSurfaceFx(selectedSurface.id, { strobe: parseFloat(e.target.value) })}
+          />
+        </div>
+
+        <div className="toggle-row">
+          <span>X-Ray Negative Invert</span>
+          <button
+            type="button"
+            className={`toggle-switch ${fx.invert ? 'on' : ''}`}
+            onClick={() => onUpdateSurfaceFx(selectedSurface.id, { invert: !fx.invert }, true)}
+          />
         </div>
       </div>
 

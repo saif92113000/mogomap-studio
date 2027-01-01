@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  AI_SCENE_DIRECTORS,
   autoDetectDarkScreenRect,
   autoDetectRoomObjects,
   generateAiShader,
@@ -23,6 +24,7 @@ import {
   Crosshair,
   Hand,
   Monitor,
+  Palette,
   ScanLine,
   Scissors,
   Shuffle,
@@ -33,6 +35,7 @@ import {
 interface AiStudioPanelProps {
   project: Project;
   onAddSource: (src: Source, assignToSelected?: boolean) => void;
+  onAddSourceToAll: (src: Source, colorA?: string, colorB?: string) => void;
   onAddSurface: (type: SurfaceType, points?: Point[]) => void;
   onLoadTemplate: (templateId: string, keepGeometry?: boolean) => void;
   onApplyPalette: (paletteId: string, applyAll: boolean) => void;
@@ -43,6 +46,7 @@ interface AiStudioPanelProps {
     includePhysics: boolean,
   ) => void;
   onRemixScene: (themeId: string) => void;
+  onApplyAiDirector: (presetId: string) => void;
   onShuffleVisuals: () => void;
   onOpenLiveArScan: () => void;
   onEnterLiveAlign: () => void;
@@ -55,12 +59,14 @@ interface AiStudioPanelProps {
 }
 
 const QUICK_PROMPTS = [
-  'Diwali golden rangoli mandala',
-  'Cyberpunk neon laser rain',
-  'Calm ocean aurora sleep',
-  'Starburst NYE party fireworks',
-  'Cozy warm lava ember glow',
-  'Cosmic deep space portal',
+  'Tron cyan orange light cycle grid',
+  'Matrix emerald digital code rain',
+  'Cyberpunk neon magenta circuit glitch',
+  'Psychedelic rainbow fractal mandala',
+  'Van Gogh starry night gold artwork',
+  'Kintsugi liquid gold marble art',
+  'Diwali golden rangoli festival',
+  'Calm soft pastel ocean aurora',
 ];
 
 const CORNER_COLORS = ['#ffb347', '#22d3ee', '#34d399', '#fb7185'];
@@ -95,11 +101,13 @@ function createSampleWallDataUrl(): string {
 export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
   project,
   onAddSource,
+  onAddSourceToAll,
   onAddSurface,
   onLoadTemplate,
   onApplyPalette,
   onApplyAutoMappedScene,
   onRemixScene,
+  onApplyAiDirector,
   onShuffleVisuals,
   onOpenLiveArScan,
   onEnterLiveAlign,
@@ -112,6 +120,9 @@ export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
 }) => {
   const [prompt, setPrompt] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [applyAiToRoom, setApplyAiToRoom] = useState(false);
+  const [recentAiSources, setRecentAiSources] = useState<{ src: Source; colorA: string; colorB: string }[]>([]);
+  const [activeDirectorId, setActiveDirectorId] = useState<string | null>(null);
   const [lastNote, setLastNote] = useState<string | null>(null);
   const [roomHint, setRoomHint] = useState('');
 
@@ -220,12 +231,17 @@ export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
         shaderId: 'aurora',
         customGlsl: res.glsl,
       };
-      onAddSource(src, true);
-      if (selectedSurfaceId) {
-        onUpdateSurfaceFx(selectedSurfaceId, { colorA: res.colorA, colorB: res.colorB }, true);
+      if (applyAiToRoom) {
+        onAddSourceToAll(src, res.colorA, res.colorB);
+      } else {
+        onAddSource(src, true);
+        if (selectedSurfaceId) {
+          onUpdateSurfaceFx(selectedSurfaceId, { colorA: res.colorA, colorB: res.colorB }, true);
+        }
       }
+      setRecentAiSources((prev) => [{ src, colorA: res.colorA, colorB: res.colorB }, ...prev].slice(0, 6));
       setLastNote(res.note);
-      onToast(`${res.name} live in WebGL2!`);
+      onToast(applyAiToRoom ? `${res.name} live across whole room!` : `${res.name} live in WebGL2!`);
     } finally {
       setGenerating(false);
     }
@@ -562,21 +578,67 @@ export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
         </div>
       </div>
 
-      {/* 3. Free Local AI Prompt -> Live 60fps GLSL Generator */}
-      <div className="section-card" style={{ borderColor: 'rgba(167, 139, 250, 0.28)' }}>
+      {/* 2B. AI Scene Director — 1-Tap Coordinated Whole-Room Style + GPU Post-FX */}
+      <div className="section-card" style={{ borderColor: 'rgba(56, 224, 255, 0.28)' }}>
         <div className="section-header">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#dcd0ff' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent-cyan)' }}>
+            <Palette size={12} /> AI Scene Director (1-Tap Room)
+          </span>
+          <span className="tag">Shaders + FX</span>
+        </div>
+        <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', lineHeight: 1.35 }}>
+          Restyle every surface in your scene with coordinated visuals, laser borders &amp; GPU Post-FX in 1 tap:
+        </div>
+        <div className="shader-grid">
+          {AI_SCENE_DIRECTORS.map((dir) => (
+            <button
+              key={dir.id}
+              type="button"
+              className={`shader-card ${activeDirectorId === dir.id ? 'active' : ''}`}
+              onClick={() => {
+                setActiveDirectorId(dir.id);
+                onApplyAiDirector(dir.id);
+                onToast(`AI Director: ${dir.name} live across room!`);
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>{dir.name}</span>
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 99,
+                    background: dir.borderColor,
+                    flexShrink: 0,
+                  }}
+                />
+              </div>
+              <div style={{ fontSize: 9.5, color: 'var(--text-muted)', lineHeight: 1.3 }}>{dir.description}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 3. Free Local AI Prompt -> Live 60fps GLSL Generator */}
+      <div className="section-card" style={{ borderColor: 'rgba(167, 139, 250, 0.3)' }}>
+        <div className="section-header">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--text-primary)' }}>
             <Wand2 size={12} style={{ color: '#a78bfa' }} /> AI Prompt → Live Visual
           </span>
-          <span className="tag" style={{ color: '#a78bfa' }}>
-            {project.settings.ollamaEnabled ? 'Ollama + Local' : '100% Offline'}
-          </span>
+          <button
+            type="button"
+            className={`btn btn-xs ${applyAiToRoom ? 'btn-active-cyan' : 'btn-ghost'}`}
+            onClick={() => setApplyAiToRoom((v) => !v)}
+            title="Toggle whether generated visuals apply to selected surface or whole room"
+          >
+            {applyAiToRoom ? 'Whole Room' : 'This Layer'}
+          </button>
         </div>
         <div style={{ display: 'flex', gap: 5 }}>
           <input
             type="text"
             className="input"
-            placeholder="e.g. Diwali golden diyas, cyberpunk rain..."
+            placeholder="e.g. Tron grid, Matrix rain, Van Gogh art..."
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void handleGenerateShader()}
@@ -588,6 +650,18 @@ export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
             onClick={() => void handleGenerateShader()}
           >
             <Sparkles size={12} /> {generating ? '...' : 'Go'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={generating}
+            title="Generate a surprise AI visual"
+            onClick={() => {
+              const pick = QUICK_PROMPTS[Math.floor(Math.random() * QUICK_PROMPTS.length)];
+              void handleGenerateShader(pick);
+            }}
+          >
+            <Shuffle size={12} />
           </button>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -602,8 +676,35 @@ export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
             </button>
           ))}
         </div>
+        {recentAiSources.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 4, borderTop: '1px solid var(--border-subtle)' }}>
+            <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Recent AI Creations (1-tap re-apply)</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {recentAiSources.map((item) => (
+                <button
+                  key={item.src.id}
+                  type="button"
+                  className="btn btn-xs"
+                  onClick={() => {
+                    if (applyAiToRoom) {
+                      onAddSourceToAll(item.src, item.colorA, item.colorB);
+                    } else {
+                      onAddSource(item.src, true);
+                      if (selectedSurfaceId) {
+                        onUpdateSurfaceFx(selectedSurfaceId, { colorA: item.colorA, colorB: item.colorB }, true);
+                      }
+                    }
+                    onToast(`Re-applied ${item.src.name}`);
+                  }}
+                >
+                  {item.src.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {lastNote && (
-          <div style={{ fontSize: 10.5, color: '#c4b5fd', display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div style={{ fontSize: 10.5, color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: 5 }}>
             <CheckCircle2 size={12} style={{ flexShrink: 0 }} />
             <span>{lastNote}</span>
           </div>

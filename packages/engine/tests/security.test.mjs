@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  AI_SCENE_DIRECTORS,
   autoDetectDarkScreenRect,
   autoDetectRoomObjects,
   CALIBRATION_MARKER_POINTS,
@@ -229,12 +230,70 @@ test('tessellateBezierPolygon generates smooth closed curve subdivisions', () =>
   }
 });
 
-test('generateLocalShaderFromPrompt produces valid GLSL ES 3.00 offline', () => {
-  const res = generateLocalShaderFromPrompt('Diwali golden rangoli pink sparkles');
-  assert.equal(res.engine, 'local-instant');
-  assert.ok(res.glsl.includes('void main()'));
-  assert.ok(res.glsl.includes('fragColor'));
-  assert.equal(res.colorA, '#ffd25a');
+test('generateLocalShaderFromPrompt produces valid GLSL ES 3.00 offline across all signature styles', () => {
+  for (const prompt of [
+    'Tron light cycle cyan grid',
+    'Matrix emerald code rain',
+    'Cyberpunk magenta circuit glitch',
+    'Psychedelic rainbow fractal mandala',
+    'Van Gogh starry night gold artwork',
+    'Diwali golden rangoli pink sparkles',
+  ]) {
+    const res = generateLocalShaderFromPrompt(prompt);
+    assert.equal(res.engine, 'local-instant');
+    assert.ok(res.glsl.includes('void main()'), `Missing void main in ${prompt}`);
+    assert.ok(res.glsl.includes('fragColor'), `Missing fragColor in ${prompt}`);
+  }
+
+  // Validate all 43 GPU shaders + 5 signature visual style categories + 6 AI Scene Directors
+  assert.ok(SHADER_LIBRARY.length >= 43, `Expected >=43 shaders, got ${SHADER_LIBRARY.length}`);
+  const shaderIds = new Set(SHADER_LIBRARY.map((s) => s.id));
+  const paletteIds = new Set(SCENE_PALETTES.map((p) => p.id));
+  for (const cat of ['Tron', 'Matrix', 'Cyberpunk', 'Psychedelic', 'Artwork']) {
+    const count = SHADER_LIBRARY.filter((s) => s.category === cat).length;
+    assert.ok(count >= 2, `Category ${cat} should have >=2 shaders, got ${count}`);
+  }
+  assert.ok(AI_SCENE_DIRECTORS.length >= 6);
+  for (const dir of AI_SCENE_DIRECTORS) {
+    assert.ok(paletteIds.has(dir.paletteId), `Director ${dir.id} references unknown palette ${dir.paletteId}`);
+    assert.ok(shaderIds.has(dir.wallShader), `Director ${dir.id} references unknown wallShader ${dir.wallShader}`);
+    for (const sId of dir.accentShaders) {
+      assert.ok(shaderIds.has(sId), `Director ${dir.id} references unknown accentShader ${sId}`);
+    }
+  }
+
+  // Validate uiTheme & GPU Post-FX sanitization clamps malicious values
+  const parsed = parseProjectJson(
+    JSON.stringify({
+      version: 1,
+      id: 'p1',
+      name: 'FX Test',
+      settings: { uiTheme: 'soft-aura' },
+      sources: [],
+      surfaces: [
+        {
+          id: 's1',
+          name: 'Quad',
+          type: 'quad',
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 1, y: 1 },
+            { x: 0, y: 1 },
+          ],
+          fx: { kaleido: 99, glitch: 5, scanlines: -2, glow: 10, strobe: 2, invert: true },
+        },
+      ],
+      cues: [],
+    }),
+  );
+  assert.equal(parsed.settings.uiTheme, 'soft-aura');
+  assert.equal(parsed.surfaces[0].fx.kaleido, 12);
+  assert.equal(parsed.surfaces[0].fx.glitch, 1);
+  assert.equal(parsed.surfaces[0].fx.scanlines, 0);
+  assert.equal(parsed.surfaces[0].fx.glow, 1.5);
+  assert.equal(parsed.surfaces[0].fx.strobe, 1);
+  assert.equal(parsed.surfaces[0].fx.invert, true);
 });
 
 test('Spatial homography, 1-tap segmentation, dark TV detector & gesture tracker work accurately', () => {

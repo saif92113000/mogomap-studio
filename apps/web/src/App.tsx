@@ -624,6 +624,11 @@ const StudioApp: React.FC = () => {
     openYouTubeNonce,
   };
 
+  useEffect(() => {
+    const theme = project.settings.uiTheme === 'soft-aura' ? 'soft-aura' : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [project.settings.uiTheme]);
+
   const isEasy = project.settings.uiMode === 'easy';
   const mobileDockTabs: [MobileTab, React.FC<{ size?: number }>, string][] = [
     ['surfaces', Layers, 'Layers'],
@@ -660,6 +665,10 @@ const StudioApp: React.FC = () => {
           store.updateSettings({ uiMode: mode });
           setMobileTab('none');
           showToast(mode === 'easy' ? 'Easy Show Mode active' : 'Pro Studio Mode active');
+        }}
+        onChangeUiTheme={(theme) => {
+          store.updateSettings({ uiTheme: theme });
+          showToast(theme === 'soft-aura' ? 'Soft Aura Pastel theme active' : 'Obsidian Dark theme active');
         }}
         onOpenLiveArScan={() => {
           setPaintSourceId(null);
@@ -843,11 +852,13 @@ const StudioApp: React.FC = () => {
                 <AiStudioPanel
                   project={project}
                   onAddSource={store.addSource}
+                  onAddSourceToAll={store.addSourceToAllSurfaces}
                   onAddSurface={store.addSurface}
                   onLoadTemplate={store.loadTemplate}
                   onApplyPalette={store.applyScenePalette}
                   onApplyAutoMappedScene={store.applyAutoMappedScene}
                   onRemixScene={store.remixCurrentScene}
+                  onApplyAiDirector={store.applyAiDirectorPreset}
                   onShuffleVisuals={store.shuffleSceneVisuals}
                   onOpenLiveArScan={() => setLiveArScanOpen(true)}
                   onEnterLiveAlign={() => {
@@ -972,11 +983,13 @@ const StudioApp: React.FC = () => {
                 <AiStudioPanel
                   project={project}
                   onAddSource={store.addSource}
+                  onAddSourceToAll={store.addSourceToAllSurfaces}
                   onAddSurface={store.addSurface}
                   onLoadTemplate={store.loadTemplate}
                   onApplyPalette={store.applyScenePalette}
                   onApplyAutoMappedScene={store.applyAutoMappedScene}
                   onRemixScene={store.remixCurrentScene}
+                  onApplyAiDirector={store.applyAiDirectorPreset}
                   onShuffleVisuals={store.shuffleSceneVisuals}
                   onOpenLiveArScan={() => {
                     setMobileTab('none');

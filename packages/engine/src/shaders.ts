@@ -109,6 +109,12 @@ uniform vec3 uBorderColor;
 uniform int uBorderAnimated;
 uniform float uBorderIntensity;
 uniform float uTime;
+uniform float uKaleido;      // 0 = off, 2..8 mirror segments
+uniform float uGlitch;       // 0..1 chromatic RGB split + cyber scan tear
+uniform float uScanlines;    // 0..1 Tron / Matrix CRT scanlines
+uniform float uGlow;         // 0..1.5 highlight laser bloom
+uniform float uStrobe;       // 0..1 rhythmic beat strobe
+uniform int uInvert;         // 1 = X-Ray color inversion
 
 vec3 applyHue(vec3 col, float angle) {
   const vec3 k = vec3(0.57735, 0.57735, 0.57735);
@@ -150,7 +156,7 @@ void main() {
     if (fRight > 0.001) edgeMask *= pow(clamp((1.0 - uv.x) / fRight, 0.0, 1.0), uFeatherGamma);
   }
 
-  // Transform UV (flip, rotate, crop)
+  // Transform UV (flip, rotate, kaleidoscope mirror, crop)
   vec2 suv = clamp(uv, 0.0, 1.0);
   if (uFlipX == 1) suv.x = 1.0 - suv.x;
   if (uFlipY == 1) suv.y = 1.0 - suv.y;
@@ -162,12 +168,37 @@ void main() {
     suv = vec2(c.x * co - c.y * s, c.x * s + c.y * co) + 0.5;
   }
 
+  // GPU Kaleidoscope Mirror FX (works on ANY shader, video, image, or artwork!)
+  if (uKaleido >= 2.0) {
+    vec2 kp = suv - 0.5;
+    float r = length(kp);
+    float ang = atan(kp.y, kp.x) + uTime * 0.14;
+    float seg = 6.2831853 / floor(uKaleido);
+    ang = mod(ang, seg);
+    ang = abs(ang - seg * 0.5);
+    suv = vec2(cos(ang), sin(ang)) * r + 0.5;
+  }
+
   suv = uCrop.xy + suv * uCrop.zw;
   if (uInvertV == 0) {
     suv.y = 1.0 - suv.y;
   }
 
-  vec4 texCol = texture(uTex, clamp(suv, 0.0, 1.0));
+  // Cyberpunk Chromatic RGB Split & Scan-Tear Glitch FX
+  vec4 texCol;
+  if (uGlitch > 0.005) {
+    float band = floor(suv.y * 28.0 + floor(uTime * 11.0));
+    float tearHash = fract(sin(band * 91.7 + floor(uTime * 8.0) * 13.1) * 43758.5453);
+    float tear = (tearHash > 0.82 ? (tearHash - 0.82) * 0.28 : 0.0) * uGlitch;
+    float rgbOff = (0.004 + 0.018 * uGlitch) * (0.7 + 0.3 * sin(uTime * 14.0));
+    vec2 guv = vec2(suv.x + tear, suv.y);
+    float rC = texture(uTex, clamp(guv + vec2(rgbOff, 0.0), 0.0, 1.0)).r;
+    vec4 gSample = texture(uTex, clamp(guv, 0.0, 1.0));
+    float bC = texture(uTex, clamp(guv - vec2(rgbOff, 0.0), 0.0, 1.0)).b;
+    texCol = vec4(rC, gSample.g, bC, gSample.a);
+  } else {
+    texCol = texture(uTex, clamp(suv, 0.0, 1.0));
+  }
   vec3 col = texCol.rgb;
 
   // Color adjustments
@@ -180,6 +211,29 @@ void main() {
   }
   col = max(col, 0.0);
   col = pow(col, vec3(1.0 / max(uGamma, 0.05)));
+
+  // Laser Glow / Bloom highlight boost
+  if (uGlow > 0.005) {
+    float hi = smoothstep(0.32, 1.0, dot(col, vec3(0.299, 0.587, 0.114)));
+    col += col * hi * uGlow * 0.95;
+  }
+
+  // Tron / Matrix CRT Scanlines FX
+  if (uScanlines > 0.005) {
+    float scan = 0.5 + 0.5 * sin(uv.y * 220.0 + uTime * 6.0);
+    col *= 1.0 - uScanlines * 0.45 * (1.0 - scan);
+  }
+
+  // Rhythmic Strobe Flash FX
+  if (uStrobe > 0.005) {
+    float pulse = pow(0.5 + 0.5 * sin(uTime * 18.8495), 3.0);
+    col *= 1.0 + pulse * uStrobe * 1.15;
+  }
+
+  // X-Ray Negative Invert FX
+  if (uInvert == 1) {
+    col = vec3(1.0) - clamp(col, 0.0, 1.0);
+  }
 
   // XGIMI MoGo 4 Laser BT.2020 vividness tuning
   if (uBt2020Boost == 1) {
@@ -438,7 +492,7 @@ void main() {
   {
     id: 'cybergrid',
     name: 'Cyber Grid',
-    category: 'Geometric',
+    category: 'Cyberpunk',
     description: 'Crisp receding perspective wireframe floor and horizon glow.',
     defaultColorA: '#ff6b2b',
     defaultColorB: '#00e5ff',
@@ -577,7 +631,7 @@ void main() {
   {
     id: 'kaleido',
     name: 'Geometric Kaleido',
-    category: 'Geometric',
+    category: 'Psychedelic',
     description: 'Symmetrical rotating laser facets great for sculptures & walls.',
     defaultColorA: '#f59e0b',
     defaultColorB: '#0ea5e9',
@@ -760,7 +814,7 @@ void main() {
   {
     id: 'marble',
     name: 'Gold Marble',
-    category: 'Texture',
+    category: 'Artwork',
     description: 'Luxury dark obsidian marble veined with shimmering flowing gold.',
     defaultColorA: '#ffd25a',
     defaultColorB: '#ff6b2b',
@@ -812,7 +866,7 @@ void main() {
   {
     id: 'stainedglass',
     name: 'Stained Glass',
-    category: 'Texture',
+    category: 'Artwork',
     description: 'Illuminated cathedral mosaic tiles with dark lead lines & glowing facets.',
     defaultColorA: '#ff6b2b',
     defaultColorB: '#06b6d4',
@@ -892,7 +946,7 @@ void main() {
   {
     id: 'spiral',
     name: 'Optical Spiral',
-    category: 'Texture',
+    category: 'Psychedelic',
     description: 'Hypnotic high-contrast black & laser vortex ideal for circles and domes.',
     defaultColorA: '#ff6b2b',
     defaultColorB: '#e8eef5',
@@ -918,7 +972,7 @@ void main() {
   {
     id: 'synthwave',
     name: 'Synthwave Horizon',
-    category: 'Party',
+    category: 'Cyberpunk',
     description: '80s retrowave neon sun, silhouette mountains & glowing perspective laser highway.',
     defaultColorA: '#ff2e93',
     defaultColorB: '#00e5ff',
@@ -1029,7 +1083,7 @@ void main() {
   {
     id: 'matrixrain',
     name: 'Cyber Matrix Rain',
-    category: 'Geometric',
+    category: 'Matrix',
     description: 'Cascading digital code streams with luminous leading laser sparks.',
     defaultColorA: '#00f0b5',
     defaultColorB: '#22d3ee',
@@ -1304,6 +1358,440 @@ void main() {
   float star = pow(hash21(floor(vUv * vec2(260.0, 146.0))), 26.0) * (0.55 + 0.45 * sin(uTime * 2.8 + vUv.x * 60.0));
   col += vec3(0.95, 0.98, 1.0) * star * 1.1;
   col *= 0.95 + uBass * 0.3;
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'tronlegacy',
+    name: 'Tron Legacy Grid',
+    category: 'Tron',
+    description: 'Iconic infinite glowing cyan/orange Tron floor grid with light-cycle laser trails.',
+    defaultColorA: '#00f0ff',
+    defaultColorB: '#ff6a00',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * uSpeed;
+  float horizon = 0.48;
+  vec3 col = vec3(0.005, 0.012, 0.025);
+
+  // Upper digital sky with Tron horizon portal ring
+  if (uv.y < horizon) {
+    vec2 sp = vec2((uv.x - 0.5) * (uResolution.x / max(uResolution.y, 1.0)), (horizon - uv.y));
+    float d = length(sp - vec2(0.0, 0.14));
+    float ring = exp(-abs(d - 0.16) * 42.0) * (1.0 + uBass * 0.65);
+    float innerRing = exp(-abs(d - 0.115) * 55.0) * 0.8;
+    col += uColorA * ring * 1.2 + uColorB * innerRing;
+    // Distant neon monolith skyline silhouettes
+    float bx = floor(uv.x * 26.0);
+    float bh = hash21(vec2(bx, 3.7)) * 0.16 + 0.02;
+    if (horizon - uv.y < bh) {
+      float edge = smoothstep(0.06, 0.0, abs(fract(uv.x * 26.0) - 0.5) - 0.42);
+      col = vec3(0.01, 0.02, 0.04) + uColorA * edge * 0.55;
+    }
+  } else {
+    // Perspective infinite Tron floor grid + streaking light-cycle trails
+    float py = max(uv.y - horizon, 0.008);
+    float z = 0.34 / py;
+    float x = (uv.x - 0.5) * z * 2.4 * uScale;
+    float gz = z * 1.6 - t * 2.6;
+    vec2 g = abs(fract(vec2(x, gz)) - 0.5);
+    float lx = 0.014 / max(g.x, 0.004);
+    float lz = 0.014 / max(g.y, 0.004);
+    float grid = clamp((lx + lz) * 0.16, 0.0, 1.6) * smoothstep(22.0, 1.2, z);
+    // Light-cycle streaks racing forward in lanes
+    float lane1 = exp(-abs(x - sin(t * 0.5) * 1.2) * 7.5) * smoothstep(0.0, 0.5, fract(gz * 0.22));
+    float lane2 = exp(-abs(x + cos(t * 0.42) * 1.4) * 7.5) * smoothstep(0.0, 0.5, fract(gz * 0.22 + 0.5));
+    col += uColorA * grid * (0.9 + uBass * 0.55);
+    col += uColorA * lane1 * 1.35 * smoothstep(18.0, 1.0, z);
+    col += uColorB * lane2 * 1.45 * smoothstep(18.0, 1.0, z);
+  }
+  // Glowing horizon beam
+  float hGlow = exp(-abs(uv.y - horizon) * 34.0);
+  col += mix(uColorA, uColorB, 0.35 + 0.35 * sin(uv.x * 6.0 - t)) * hGlow * (1.1 + uBeat * 0.6);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'trondisc',
+    name: 'Tron Identity Disc',
+    category: 'Tron',
+    description: 'Precision rotating glowing Tron identity disc rings, data arcs & circuit core.',
+    defaultColorA: '#00f0ff',
+    defaultColorB: '#ff6a00',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.15 * uScale;
+  float t = uTime * uSpeed;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  vec3 col = vec3(0.004, 0.01, 0.02);
+
+  // Outer energy blade ring
+  float outer = exp(-abs(r - 0.78) * 32.0);
+  float midRing = exp(-abs(r - 0.56) * 38.0);
+  float innerRing = exp(-abs(r - 0.32) * 40.0);
+
+  // Segmented rotating circuit arcs
+  float seg1 = smoothstep(0.1, 0.35, sin(a * 6.0 + t * 2.2));
+  float seg2 = smoothstep(-0.1, 0.4, cos(a * 12.0 - t * 3.1));
+  float arcBand1 = exp(-abs(r - 0.67) * 26.0) * seg1;
+  float arcBand2 = exp(-abs(r - 0.44) * 28.0) * seg2;
+
+  // Radial data ticks
+  float ticks = smoothstep(0.92, 0.99, cos(a * 24.0 + t)) * smoothstep(0.82, 0.78, r) * smoothstep(0.3, 0.34, r);
+  float core = exp(-r * 6.5) * (0.7 + uBass * 0.9 + uBeat * 0.5);
+
+  col += uColorA * (outer * 1.3 + arcBand1 * 1.05 + innerRing * 0.95 + ticks * 0.45) * (1.0 + uBass * 0.4);
+  col += uColorB * (midRing * 0.85 + arcBand2 * 1.15) * (0.85 + uBeat * 0.65);
+  col += vec3(0.85, 0.98, 1.0) * core;
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'matrixcode',
+    name: 'Matrix Digital Core',
+    category: 'Matrix',
+    description: 'Dense multi-depth cascading Matrix digital glyphs with bright leading heads.',
+    defaultColorA: '#00ff66',
+    defaultColorB: '#008f39',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * uSpeed;
+  vec3 col = vec3(0.0, 0.015, 0.005);
+
+  // Two parallax depths of cascading Matrix glyph columns
+  for (int layer = 0; layer < 2; layer++) {
+    float fl = float(layer);
+    float cols = (layer == 0 ? 44.0 : 28.0) * uScale;
+    float rows = (layer == 0 ? 28.0 : 18.0) * uScale;
+    vec2 grid = uv * vec2(cols, rows);
+    vec2 cell = floor(grid);
+    vec2 f = fract(grid);
+
+    float colRnd = hash21(vec2(cell.x + fl * 53.0, 9.17));
+    float speed = (1.6 + colRnd * 3.8) * (layer == 0 ? 1.0 : 0.65);
+    float head = fract(cell.y / rows - t * speed * 0.08 + colRnd * 11.0);
+    float trail = pow(clamp(1.0 - head, 0.0, 1.0), 3.6);
+    float brightHead = smoothstep(0.95, 1.0, 1.0 - head);
+
+    // Procedural sharp bitmap glyph inside each cell
+    float glyphTick = floor(t * (4.0 + colRnd * 8.0) + cell.y * 0.3);
+    vec2 sub = floor(f * vec2(4.0, 5.0));
+    float bit = step(0.46, hash21(vec2(cell.x * 13.7 + sub.x, cell.y * 19.3 + sub.y + glyphTick)));
+    float pad = step(0.14, f.x) * step(f.x, 0.86) * step(0.12, f.y) * step(f.y, 0.88);
+    float glyph = bit * pad;
+
+    float weight = layer == 0 ? 1.0 : 0.48;
+    vec3 bodyCol = mix(uColorB, uColorA, trail);
+    col += bodyCol * glyph * trail * weight * (1.2 + uBass * 0.45);
+    col += vec3(0.85, 1.0, 0.9) * glyph * brightHead * weight * (1.5 + uBeat * 0.7);
+  }
+  // Subtle CRT phosphor scanline sheen
+  col *= 0.88 + 0.12 * sin(uv.y * 280.0);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'matrixgrid',
+    name: 'Matrix Construct',
+    category: 'Matrix',
+    description: 'Holographic emerald wireframe architecture with laser depth scans & data pulses.',
+    defaultColorA: '#00ff66',
+    defaultColorB: '#00c48c',
+    defaultSpeed: 0.9,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 3.0 * uScale;
+  float t = uTime * uSpeed;
+  p *= rot2(sin(t * 0.25) * 0.12);
+  vec2 tile = fract(p + vec2(0.0, t * 0.35)) - 0.5;
+  vec2 id = floor(p + vec2(0.0, t * 0.35));
+
+  float boxEdge = smoothstep(0.05, 0.0, abs(max(abs(tile.x), abs(tile.y)) - 0.46));
+  float innerCross = smoothstep(0.025, 0.0, min(abs(tile.x), abs(tile.y))) * 0.35;
+  float scanWave = exp(-abs(vUv.y - fract(t * 0.28)) * 18.0);
+  float activeCell = step(0.72, hash21(id + floor(t * 2.0))) * smoothstep(0.45, 0.1, length(tile));
+
+  vec3 col = vec3(0.002, 0.016, 0.008);
+  col += uColorA * (boxEdge * 0.85 + innerCross + activeCell * 0.75) * (0.85 + uBass * 0.5);
+  col += mix(uColorA, uColorB, 0.5) * scanWave * (1.2 + uBeat * 0.7);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'cybercity',
+    name: 'Cyberpunk Night City',
+    category: 'Cyberpunk',
+    description: 'Rain-slicked futuristic neon skyline with holographic billboards & wet street glow.',
+    defaultColorA: '#ff007f',
+    defaultColorB: '#00f0ff',
+    defaultSpeed: 0.9,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * uSpeed;
+  float streetY = 0.68;
+  bool isReflect = uv.y > streetY;
+  vec2 suv = uv;
+  if (isReflect) {
+    float ry = streetY - (uv.y - streetY) * 1.45;
+    float ripple = sin(uv.y * 140.0 - t * 6.0) * 0.008;
+    suv = vec2(uv.x + ripple, clamp(ry, 0.0, streetY));
+  }
+
+  // Moody cyber sky gradient
+  vec3 col = mix(vec3(0.02, 0.01, 0.06), uColorA * 0.26, smoothstep(0.0, streetY, suv.y));
+  col += uColorB * exp(-length((suv - vec2(0.5, 0.26)) * vec2(1.4, 2.2)) * 2.4) * 0.35;
+
+  // Parallax neon skyscraper silhouettes with glowing windows & holo signs
+  for (int layer = 0; layer < 2; layer++) {
+    float fl = float(layer);
+    float count = (layer == 0 ? 18.0 : 11.0) * uScale;
+    float scroll = t * (layer == 0 ? 0.04 : 0.09);
+    float bx = floor((suv.x + scroll) * count);
+    float fx = fract((suv.x + scroll) * count);
+    float bTop = (layer == 0 ? 0.22 : 0.34) + hash21(vec2(bx, 1.3 + fl * 5.0)) * 0.32;
+    if (suv.y > bTop && suv.y <= streetY) {
+      vec3 bCol = layer == 0 ? vec3(0.02, 0.025, 0.055) : vec3(0.012, 0.014, 0.032);
+      // Lit windows grid
+      vec2 win = fract(vec2(fx * 4.0, (suv.y - bTop) * 28.0));
+      vec2 wid = floor(vec2(bx * 4.0 + fx * 4.0, (suv.y - bTop) * 28.0));
+      float lit = step(0.58, hash21(wid + fl * 9.0)) * step(0.22, win.x) * step(win.x, 0.78) * step(0.25, win.y) * step(win.y, 0.75);
+      vec3 wCol = mix(uColorB, uColorA, step(0.5, hash21(wid + 4.2)));
+      // Glowing neon roof strip
+      float roof = smoothstep(0.014, 0.0, suv.y - bTop);
+      col = bCol + wCol * lit * 0.72 + mix(uColorA, uColorB, fl) * roof * (1.2 + uBeat * 0.5);
+    }
+  }
+
+  // Flying traffic light-streaks across the skyline
+  float lane = exp(-abs(suv.y - 0.52) * 55.0) * pow(0.5 + 0.5 * sin(suv.x * 16.0 - t * 5.0), 6.0);
+  col += uColorB * lane * 1.4;
+
+  // Rain streaks & glossy street reflection darkening
+  float rain = pow(hash21(vec2(floor(uv.x * 110.0), floor(uv.y * 14.0 - t * 9.0))), 18.0);
+  col += mix(uColorB, vec3(1.0), 0.5) * rain * 0.45;
+  if (isReflect) {
+    col *= 0.62 * (1.0 + uBass * 0.35);
+    col += mix(uColorA, uColorB, uv.x) * exp(-abs(uv.y - streetY) * 28.0) * 0.65;
+  }
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'cybercircuit',
+    name: 'Cyber Neural Circuit',
+    category: 'Cyberpunk',
+    description: 'High-voltage neon gold & cyan PCB traces pulsing with live data packets.',
+    defaultColorA: '#00f0ff',
+    defaultColorB: '#ff007f',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 6.0 * uScale;
+  float t = uTime * uSpeed;
+  vec2 id = floor(p);
+  vec2 f = fract(p) - 0.5;
+  float rnd = hash21(id);
+  // 45-degree PCB trace routing per cell
+  if (rnd > 0.5) f.x = -f.x;
+  float d1 = abs(f.x + f.y - 0.5);
+  float d2 = abs(f.x + f.y + 0.5);
+  float d = min(d1, d2);
+  float trace = smoothstep(0.065, 0.012, d);
+  float via = smoothstep(0.14, 0.08, length(f)) - smoothstep(0.07, 0.04, length(f));
+  float pulse = pow(0.5 + 0.5 * sin((id.x + id.y) * 0.7 - t * 3.4 + rnd * 6.28), 5.0);
+
+  vec3 col = vec3(0.008, 0.01, 0.022);
+  col += uColorA * (trace * 0.45 + via * 0.85);
+  col += mix(uColorA, uColorB, 0.5 + 0.5 * sin(t + rnd * 6.0)) * trace * pulse * (1.5 + uBass * 0.9 + uBeat * 0.6);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'psychedelic',
+    name: 'Psychedelic Liquid Mandala',
+    category: 'Psychedelic',
+    description: 'Iridescent liquid-oil chromatic vortex with hypnotic fractal symmetry.',
+    defaultColorA: '#ff00e5',
+    defaultColorB: '#00ffcc',
+    defaultSpeed: 0.95,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.4 * uScale;
+  float t = uTime * uSpeed * 0.75;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+
+  // 7-fold liquid kaleidoscope folding
+  float seg = 6.2831853 / 7.0;
+  float ka = abs(mod(a + t * 0.25, seg) - seg * 0.5);
+  vec2 kp = vec2(cos(ka), sin(ka)) * r;
+
+  float w1 = sin(kp.x * 5.0 + sin(kp.y * 4.0 + t * 1.4) + t);
+  float w2 = cos(kp.y * 6.0 - sin(kp.x * 5.0 - t * 1.1) + r * 4.0 - t * 1.6);
+  float n = fbm(kp * 2.4 + vec2(w1, w2) * 0.55 - t * 0.35);
+  float phase = w1 * 0.4 + w2 * 0.4 + n * 2.4 + t * 0.55;
+
+  // Iridescent prism spectrum blended with user palette
+  vec3 rainbow = 0.5 + 0.5 * cos(phase * 3.14159 + vec3(0.0, 2.094, 4.188));
+  vec3 pal = mix(uColorA, uColorB, 0.5 + 0.5 * sin(phase * 2.0));
+  vec3 col = mix(rainbow, pal, 0.38) * (0.85 + 0.45 * sin(r * 8.0 - t * 2.5));
+  col *= 0.95 + uBass * 0.55 + uBeat * 0.35;
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'acidtunnel',
+    name: 'Psychedelic Wormhole',
+    category: 'Psychedelic',
+    description: 'Hyper-color infinite Möbius portal twisting and pulsing to bass & beats.',
+    defaultColorA: '#ff00e5',
+    defaultColorB: '#00f0ff',
+    defaultSpeed: 1.0,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.0 * uScale;
+  float t = uTime * uSpeed;
+  p += vec2(sin(t * 0.6), cos(t * 0.5)) * 0.12;
+  float r = max(length(p), 0.04);
+  float a = atan(p.y, p.x);
+
+  float depth = 1.2 / r - t * 1.8;
+  float twist = a * 4.0 + sin(depth * 0.9) * 1.6 + t * 0.8;
+  float pat = sin(depth * 4.0 + sin(twist * 2.0)) * cos(twist * 2.0 - depth * 2.0);
+  vec3 prism = 0.5 + 0.5 * cos(depth * 0.8 + pat * 2.2 + vec3(0.0, 2.1, 4.2));
+  vec3 col = mix(prism, mix(uColorA, uColorB, 0.5 + 0.5 * pat), 0.35);
+  col *= smoothstep(0.03, 0.32, r) * (1.0 + uBass * 0.6 + uBeat * 0.4);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'vangogh',
+    name: 'Starry Night Impasto',
+    category: 'Artwork',
+    description: 'Living fine-art oil painting inspired by Starry Night with luminous swirling brush strokes.',
+    defaultColorA: '#fbbf24',
+    defaultColorB: '#1d4ed8',
+    defaultSpeed: 0.45,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.2 * uScale;
+  float t = uTime * uSpeed * 0.45;
+
+  // Painterly curl-like vortex swirls
+  vec2 q = p;
+  for (int i = 0; i < 3; i++) {
+    float ang = fbm(q * 1.4 + t * 0.2) * 6.2831;
+    q += vec2(cos(ang), sin(ang)) * 0.22;
+  }
+  float brush = fbm(q * 5.2 + vec2(t * 0.25, -t * 0.15));
+  float stroke = sin(q.x * 16.0 + brush * 7.0) * 0.5 + 0.5;
+
+  // Deep indigo canvas -> cobalt swirls -> impasto gold highlights
+  vec3 night = vec3(0.03, 0.06, 0.18);
+  vec3 col = mix(night, uColorB, smoothstep(0.18, 0.78, brush));
+  col = mix(col, vec3(0.22, 0.55, 0.85), stroke * brush * 0.55);
+
+  // Glowing golden crescent & painted star halos
+  vec2 moonPos = vec2(0.45 * aspect, -0.25);
+  float moonD = length(p - moonPos);
+  float moonHalo = exp(-moonD * 3.8) * (0.8 + 0.2 * sin(moonD * 22.0 - t * 2.0));
+  float star1 = exp(-length(p - vec2(-0.42, -0.18)) * 6.5) * (0.85 + 0.15 * sin(t * 3.0));
+  float star2 = exp(-length(p - vec2(0.05, -0.32)) * 7.2) * (0.85 + 0.15 * cos(t * 2.4));
+  col += uColorA * (moonHalo * 1.25 + (star1 + star2) * 0.95) * (1.0 + uBass * 0.3);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'kintsugi',
+    name: 'Kintsugi Gold & Ink',
+    category: 'Artwork',
+    description: 'Fine-art flowing marble ink veins repaired with molten liquid gold kintsugi seams.',
+    defaultColorA: '#ffd25a',
+    defaultColorB: '#1e293b',
+    defaultSpeed: 0.4,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.6 * uScale;
+  float t = uTime * uSpeed * 0.28;
+
+  // Flowing ceramic ink marbling
+  vec2 warp = vec2(fbm(p + t * 0.2), fbm(p + vec2(4.2, 1.9) - t * 0.18));
+  float ink = fbm(p * 1.5 + warp * 1.9);
+
+  // Sharp molten gold fracture veins (ridges of abs(fbm - 0.5))
+  float crackField = fbm(p * 2.1 + warp * 1.35 + vec2(0.0, t * 0.12));
+  float seam = 1.0 - smoothstep(0.0, 0.032, abs(crackField - 0.5));
+  float seamGlow = exp(-abs(crackField - 0.5) * 24.0) * 0.45;
+  float shimmer = 0.8 + 0.25 * sin(p.x * 9.0 + p.y * 7.0 - t * 4.0);
+
+  vec3 porcelain = mix(vec3(0.04, 0.05, 0.09), uColorB, smoothstep(0.2, 0.85, ink));
+  porcelain += vec3(0.18, 0.22, 0.3) * smoothstep(0.65, 0.95, ink) * 0.45;
+  vec3 gold = mix(uColorA, vec3(1.0, 0.96, 0.82), 0.35) * shimmer * (1.1 + uBeat * 0.45);
+  vec3 col = porcelain + gold * (seam * 1.35 + seamGlow);
+  fragColor = vec4(col, 1.0);
+}`,
+  },
+  {
+    id: 'bauhaus',
+    name: 'Bauhaus Kinetic Art',
+    category: 'Artwork',
+    description: 'Modernist gallery artwork with architectural geometric arcs, blocks & soft kinetic rhythm.',
+    defaultColorA: '#ff6b2b',
+    defaultColorB: '#38bdf8',
+    defaultSpeed: 0.55,
+    defaultScale: 1.0,
+    fragment: `
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 uv = (vUv - 0.5) * vec2(aspect, 1.0) * 2.0 * uScale;
+  float t = uTime * uSpeed * 0.55;
+  vec3 col = vec3(0.06, 0.065, 0.085);
+
+  // Subtle architectural grid hairlines
+  vec2 grid = abs(fract(uv * 2.0) - 0.5);
+  float line = smoothstep(0.015, 0.0, min(grid.x, grid.y));
+  col += vec3(0.14, 0.16, 0.22) * line;
+
+  // Gliding Bauhaus circle, semicircle & pillar blocks
+  vec2 c1 = vec2(sin(t * 0.7) * 0.38, cos(t * 0.5) * 0.22);
+  float disc = smoothstep(0.42, 0.405, length(uv - c1));
+  col = mix(col, uColorA, disc * 0.92);
+
+  vec2 c2 = vec2(-cos(t * 0.6) * 0.42, sin(t * 0.8) * 0.28);
+  float ring = smoothstep(0.36, 0.345, length(uv - c2)) - smoothstep(0.22, 0.205, length(uv - c2));
+  col = mix(col, uColorB, ring * 0.92);
+
+  // Warm gold accent bar & diagonal wedge
+  float bar = step(abs(uv.x - sin(t * 0.45) * 0.55), 0.12) * step(abs(uv.y), 0.65);
+  col = mix(col, vec3(0.98, 0.82, 0.36), bar * 0.82);
+
+  // Crisp graphic outline around circle
+  float outline = smoothstep(0.016, 0.0, abs(length(uv - c1) - 0.48));
+  col += vec3(0.96, 0.97, 1.0) * outline * (0.75 + uBeat * 0.45);
   fragColor = vec4(col, 1.0);
 }`,
   },

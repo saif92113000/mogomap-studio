@@ -126,6 +126,29 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
 
             <div className="admin-row">
               <div>
+                <div className="admin-row-title">Studio Appearance Theme</div>
+                <div className="admin-row-sub">Choose Obsidian Dark or modern colorful Soft Aura Pastel (Present Mode always stays pure black).</div>
+              </div>
+              <div className="segmented-pill">
+                <button
+                  type="button"
+                  className={(s.uiTheme ?? 'dark') === 'dark' ? 'active' : ''}
+                  onClick={() => onUpdateSettings({ uiTheme: 'dark' })}
+                >
+                  Dark
+                </button>
+                <button
+                  type="button"
+                  className={s.uiTheme === 'soft-aura' ? 'active' : ''}
+                  onClick={() => onUpdateSettings({ uiTheme: 'soft-aura' })}
+                >
+                  Soft Aura
+                </button>
+              </div>
+            </div>
+
+            <div className="admin-row">
+              <div>
                 <div className="admin-row-title">AI Creative Studio</div>
                 <div className="admin-row-sub">Enable/disable Prompt-to-GLSL visual generator &amp; AI Layout Recommender.</div>
               </div>

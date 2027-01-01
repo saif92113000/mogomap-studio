@@ -1391,6 +1391,40 @@ input[type='range'].slider::-webkit-slider-thumb {
   .brand-tag {
     display: none;
   }
+  .topbar {
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .topbar-group {
+    gap: 4px;
+    min-width: 0;
+  }
+  .brand-mark {
+    gap: 6px;
+  }
+  .brand-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .brand-title {
+    font-size: 13px;
+  }
+  .segmented-pill button {
+    padding: 4px 7px;
+    font-size: 10.5px;
+  }
+  .topbar .btn-icon {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .topbar .btn-sm {
+    padding: 5px 8px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
   /* Remove heavy blur-over-WebGL on iPhone Safari for locked 60-120fps smoothness */
   .stage-hud-bar,
   .hud-pill,
@@ -1929,5 +1963,236 @@ input[type='range'].slider::-webkit-slider-thumb {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* ================= SOFT AURA — MODERN PASTEL LIGHT THEME =================
+ * Slightly lighter, luminous soft-tone colorful aesthetic (lavender, sky-mint & peach glass)
+ * while keeping Present Mode, Dark Align & the WebGL2 canvas strictly pitch-black for projectors!
+ */
+
+:root[data-theme='soft-aura'] {
+  --bg-void: #eaeff8;
+  --bg-base: #eef2fa;
+  --bg-surface: rgba(255, 255, 255, 0.88);
+  --bg-elevated: rgba(247, 250, 255, 0.94);
+  --bg-hover: rgba(226, 234, 248, 0.92);
+  --bg-active: rgba(213, 224, 245, 0.98);
+
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(242, 246, 255, 0.94) 100%);
+  --glass-card: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(245, 248, 255, 0.9) 100%);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 10px 28px rgba(79, 98, 146, 0.14), 0 1px 3px rgba(30, 41, 59, 0.08);
+
+  --border-subtle: rgba(99, 117, 158, 0.18);
+  --border-strong: rgba(99, 117, 158, 0.3);
+  --border-focus: rgba(234, 88, 12, 0.65);
+
+  --text-primary: #141b2d;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --accent: #f05a28;
+  --accent-hover: #e04d1d;
+  --accent-soft: rgba(240, 90, 40, 0.14);
+  --accent-gold: #c27803;
+  --accent-cyan: #0284c7;
+  --accent-cyan-soft: rgba(2, 132, 199, 0.13);
+  --accent-emerald: #059669;
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.12);
+}
+
+:root[data-theme='soft-aura'] body,
+:root[data-theme='soft-aura'] #root {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(167, 139, 250, 0.26), transparent 42%),
+    radial-gradient(circle at 86% 12%, rgba(103, 232, 249, 0.28), transparent 44%),
+    radial-gradient(circle at 52% 94%, rgba(253, 186, 116, 0.24), transparent 48%),
+    var(--bg-void);
+}
+
+:root[data-theme='soft-aura'] ::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.24);
+}
+:root[data-theme='soft-aura'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(71, 85, 105, 0.38);
+}
+
+:root[data-theme='soft-aura'] .project-name-input {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(99, 117, 158, 0.2);
+}
+:root[data-theme='soft-aura'] .project-name-input:hover,
+:root[data-theme='soft-aura'] .project-name-input:focus {
+  background: #ffffff;
+}
+
+:root[data-theme='soft-aura'] .btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(238, 243, 253, 0.92));
+  border-color: rgba(99, 117, 158, 0.22);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(30, 41, 59, 0.06);
+}
+:root[data-theme='soft-aura'] .btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff, rgba(226, 235, 252, 0.96));
+  border-color: rgba(99, 117, 158, 0.36);
+}
+:root[data-theme='soft-aura'] .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+}
+:root[data-theme='soft-aura'] .btn-ghost:hover:not(:disabled) {
+  background: rgba(99, 117, 158, 0.12);
+  color: var(--text-primary);
+}
+:root[data-theme='soft-aura'] .btn-primary {
+  background: linear-gradient(180deg, #ff7e47 0%, #ea580c 100%);
+  border-color: rgba(234, 88, 12, 0.55);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.28);
+}
+:root[data-theme='soft-aura'] .btn-active {
+  background: linear-gradient(180deg, rgba(249, 115, 22, 0.2), rgba(249, 115, 22, 0.11));
+  border-color: rgba(234, 88, 12, 0.45);
+  color: #c2410c;
+}
+:root[data-theme='soft-aura'] .btn-active-cyan {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.2), rgba(14, 165, 233, 0.1));
+  border-color: rgba(2, 132, 199, 0.45);
+  color: #0369a1;
+}
+:root[data-theme='soft-aura'] .btn-danger-active {
+  background: linear-gradient(180deg, #ef4444, #dc2626);
+  color: #ffffff;
+}
+
+:root[data-theme='soft-aura'] .segmented-pill {
+  background: rgba(226, 234, 248, 0.78);
+  border-color: rgba(99, 117, 158, 0.22);
+}
+:root[data-theme='soft-aura'] .segmented-pill button.active {
+  background: #ffffff;
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px rgba(30, 41, 59, 0.12);
+}
+
+:root[data-theme='soft-aura'] .panel-tabs {
+  background: rgba(226, 234, 248, 0.72);
+  border-color: rgba(99, 117, 158, 0.18);
+}
+:root[data-theme='soft-aura'] .panel-tab.active {
+  background: #ffffff;
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px rgba(79, 98, 146, 0.14);
+}
+
+:root[data-theme='soft-aura'] .surface-item,
+:root[data-theme='soft-aura'] .source-item,
+:root[data-theme='soft-aura'] .cue-item,
+:root[data-theme='soft-aura'] .template-card,
+:root[data-theme='soft-aura'] .admin-row,
+:root[data-theme='soft-aura'] .palette-pill,
+:root[data-theme='soft-aura'] .easy-card {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(99, 117, 158, 0.18);
+  color: var(--text-primary);
+}
+:root[data-theme='soft-aura'] .surface-item.selected,
+:root[data-theme='soft-aura'] .source-item.active,
+:root[data-theme='soft-aura'] .cue-item.active {
+  background: linear-gradient(180deg, rgba(255, 247, 237, 0.96), rgba(255, 237, 213, 0.85));
+  border-color: rgba(234, 88, 12, 0.48);
+}
+
+:root[data-theme='soft-aura'] .input,
+:root[data-theme='soft-aura'] .select,
+:root[data-theme='soft-aura'] .textarea {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(99, 117, 158, 0.24);
+  color: var(--text-primary);
+}
+
+:root[data-theme='soft-aura'] .slider {
+  background: rgba(148, 163, 184, 0.34);
+}
+:root[data-theme='soft-aura'] .toggle-switch {
+  background: rgba(148, 163, 184, 0.42);
+}
+
+:root[data-theme='soft-aura'] .tag {
+  background: rgba(99, 117, 158, 0.12);
+  color: var(--text-secondary);
+}
+
+:root[data-theme='soft-aura'] .stage-area {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(167, 139, 250, 0.16), transparent 60%),
+    linear-gradient(180deg, #dde5f4 0%, #e7eef9 100%);
+}
+:root[data-theme='soft-aura'] .stage-canvas-frame {
+  box-shadow: 0 18px 46px rgba(30, 41, 59, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.65);
+}
+:root[data-theme='soft-aura'] .stage-hud-bar,
+:root[data-theme='soft-aura'] .stage-hud-top,
+:root[data-theme='soft-aura'] .hud-pill {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(99, 117, 158, 0.28);
+  color: var(--text-primary);
+}
+:root[data-theme='soft-aura'] .ai-prompt-chip {
+  background: rgba(124, 58, 237, 0.1);
+  border-color: rgba(124, 58, 237, 0.28);
+  color: #5b21b6;
+}
+:root[data-theme='soft-aura'] .ai-prompt-chip:hover {
+  background: rgba(124, 58, 237, 0.18);
+  color: #4c1d95;
+}
+:root[data-theme='soft-aura'] .toast {
+  background: rgba(20, 27, 45, 0.94);
+  color: #f8fafc;
+}
+
+:root[data-theme='soft-aura'] .modal-backdrop {
+  background: rgba(15, 23, 42, 0.42);
+}
+:root[data-theme='soft-aura'] .modal-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(241, 245, 255, 0.98));
+  border-color: rgba(99, 117, 158, 0.26);
+  color: var(--text-primary);
+}
+:root[data-theme='soft-aura'] .admin-group {
+  background: rgba(241, 245, 255, 0.72);
+  border-color: rgba(99, 117, 158, 0.2);
+}
+
+@media (max-width: 960px) {
+  :root[data-theme='soft-aura'] .mobile-quickbar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(238, 243, 253, 0.92));
+    border-color: rgba(99, 117, 158, 0.2);
+  }
+  :root[data-theme='soft-aura'] .mobile-dock {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(240, 245, 255, 0.97));
+    border-color: rgba(99, 117, 158, 0.24);
+  }
+  :root[data-theme='soft-aura'] .mobile-sheet {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(241, 245, 255, 0.98));
+    border-color: rgba(99, 117, 158, 0.24);
+  }
+}
+
+/* FX Preset Chips & Optics Utility Bar */
+.fx-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.ai-style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
 
 

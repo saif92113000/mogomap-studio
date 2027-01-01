@@ -115,6 +115,13 @@ export interface SurfaceFX {
   rotation: number;      // degrees
   flipX: boolean;
   flipY: boolean;
+  /** Real-time GPU Post-FX applied on top of any shader, video, image, or artwork */
+  kaleido?: number;      // 0 = off, 2..8 = kaleidoscope mirror segments
+  glitch?: number;       // 0..1 = Cyberpunk chromatic RGB split & scan tear
+  scanlines?: number;    // 0..1 = Tron / Matrix neon CRT scanlines
+  glow?: number;         // 0..1.5 = Laser bloom / highlight boost
+  strobe?: number;       // 0..1 = Beat / rhythmic strobe flash
+  invert?: boolean;      // X-Ray negative color inversion
 }
 
 export interface SurfaceGroup {
@@ -242,6 +249,7 @@ export interface ResolutionPreset {
 }
 
 export type UiMode = 'studio' | 'easy';
+export type UiTheme = 'dark' | 'soft-aura';
 export type PerformanceProfile = 'eco' | 'balanced' | 'ultra';
 export type OutputSliceMode = 'full' | 'left' | 'right';
 
@@ -273,6 +281,7 @@ export interface ProjectSettings {
   activeCueId: string | null;
   /** Admin, UX Mode & Feature Toggles */
   uiMode: UiMode;
+  uiTheme?: UiTheme;
   aiEnabled: boolean;
   spatialCalibrationEnabled: boolean;
   autoVjEnabled: boolean;
@@ -331,7 +340,19 @@ export interface SnapResult {
 export interface ShaderDefinition {
   id: string;
   name: string;
-  category: 'Ambient' | 'Geometric' | 'Laser Filter' | 'Audio' | 'Nature' | 'Texture' | 'Party';
+  category:
+    | 'Tron'
+    | 'Matrix'
+    | 'Cyberpunk'
+    | 'Psychedelic'
+    | 'Artwork'
+    | 'Ambient'
+    | 'Geometric'
+    | 'Laser Filter'
+    | 'Audio'
+    | 'Nature'
+    | 'Texture'
+    | 'Party';
   description: string;
   defaultColorA: string;
   defaultColorB: string;

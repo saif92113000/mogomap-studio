@@ -867,6 +867,12 @@ export class WebGL2Renderer {
       gl.uniform1i(this.getUni(prog, 'uBorderAnimated'), border?.animated ? 1 : 0);
       gl.uniform1f(this.getUni(prog, 'uBorderIntensity'), (border?.intensity ?? 1.15) * borderBeatBoost);
       gl.uniform1f(this.getUni(prog, 'uTime'), t);
+      gl.uniform1f(this.getUni(prog, 'uKaleido'), fx.kaleido ?? 0);
+      gl.uniform1f(this.getUni(prog, 'uGlitch'), fx.glitch ?? 0);
+      gl.uniform1f(this.getUni(prog, 'uScanlines'), fx.scanlines ?? 0);
+      gl.uniform1f(this.getUni(prog, 'uGlow'), fx.glow ?? 0);
+      gl.uniform1f(this.getUni(prog, 'uStrobe'), fx.strobe ?? 0);
+      gl.uniform1i(this.getUni(prog, 'uInvert'), fx.invert ? 1 : 0);
 
       gl.drawElements(gl.TRIANGLES, geo.indexCount, gl.UNSIGNED_SHORT, 0);
     }
@@ -910,6 +916,12 @@ export class WebGL2Renderer {
     gl.uniform1f(this.getUni(prog, 'uMasterBrightness'), 1);
     gl.uniform1i(this.getUni(prog, 'uInvertV'), invertV ? 1 : 0);
     gl.uniform1i(this.getUni(prog, 'uBorderEnabled'), 0);
+    gl.uniform1f(this.getUni(prog, 'uKaleido'), 0);
+    gl.uniform1f(this.getUni(prog, 'uGlitch'), 0);
+    gl.uniform1f(this.getUni(prog, 'uScanlines'), 0);
+    gl.uniform1f(this.getUni(prog, 'uGlow'), 0);
+    gl.uniform1f(this.getUni(prog, 'uStrobe'), 0);
+    gl.uniform1i(this.getUni(prog, 'uInvert'), 0);
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
   }
 

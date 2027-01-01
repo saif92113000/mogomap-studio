@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AI_SCENE_DIRECTORS,
   cloneProject,
   computeCanvasMatchedCrop,
   createInitialProject,
@@ -1124,6 +1125,82 @@ export function useProjectStore() {
     [commit],
   );
 
+  /** AI Scene Director: restyle EVERY visual surface with coordinated shaders, palette, laser trim & GPU Post-FX */
+  const applyAiDirectorPreset = useCallback(
+    (presetId: string) => {
+      const preset = AI_SCENE_DIRECTORS.find((d) => d.id === presetId) ?? AI_SCENE_DIRECTORS[0];
+      const pal = SCENE_PALETTES.find((p) => p.id === preset.paletteId) ?? SCENE_PALETTES[0];
+      commit((p) => {
+        const nextSources = [...p.sources];
+        const findOrMakeShader = (shaderId: string, label: string): string => {
+          const existing = nextSources.find((s) => s.type === 'shader' && s.shaderId === shaderId && !s.customGlsl);
+          if (existing) return existing.id;
+          const created = createShaderSource(shaderId, label, pal.colorA, pal.colorB);
+          nextSources.push(created);
+          return created.id;
+        };
+
+        let idx = 0;
+        const nextSurfaces = p.surfaces.map((s) => {
+          if (s.type === 'mask') return s;
+          const cur = nextSources.find((x) => x.id === s.sourceId);
+          const isBg = s.zIndex <= 1 && s.name.toLowerCase().includes('wall');
+          const fxPatch: Partial<SurfaceFX> = {
+            colorA: pal.colorA,
+            colorB: pal.colorB,
+            glow: preset.fxPreset.glow ?? 0,
+            scanlines: preset.fxPreset.scanlines ?? 0,
+            glitch: preset.fxPreset.glitch ?? 0,
+            kaleido: preset.fxPreset.kaleido ?? 0,
+            strobe: preset.fxPreset.strobe ?? 0,
+            invert: preset.fxPreset.invert ?? false,
+            border: {
+              ...s.fx.border,
+              enabled: isBg ? false : preset.borderEnabled,
+              color: preset.borderColor,
+            },
+          };
+          if (cur && cur.type !== 'shader' && cur.type !== 'color') {
+            return { ...s, fx: { ...s.fx, ...fxPatch } };
+          }
+          const shId = isBg
+            ? preset.wallShader
+            : preset.accentShaders[idx++ % preset.accentShaders.length] ?? preset.wallShader;
+          const shDef = SHADER_LIBRARY.find((sh) => sh.id === shId);
+          const srcId = findOrMakeShader(shId, shDef?.name ?? preset.name);
+          return { ...s, sourceId: srcId, fx: { ...s.fx, ...fxPatch } };
+        });
+
+        return { ...p, sources: nextSources, surfaces: nextSurfaces };
+      });
+    },
+    [commit],
+  );
+
+  /** Add a source (e.g. AI generated shader) and apply it to EVERY visible non-mask surface in the room */
+  const addSourceToAllSurfaces = useCallback(
+    (src: Source, colorA?: string, colorB?: string) => {
+      commit((p) => ({
+        ...p,
+        sources: [...p.sources, src],
+        surfaces: p.surfaces.map((s) =>
+          s.type === 'mask'
+            ? s
+            : {
+                ...s,
+                sourceId: src.id,
+                fx: {
+                  ...s.fx,
+                  ...(colorA ? { colorA } : {}),
+                  ...(colorB ? { colorB } : {}),
+                },
+              },
+        ),
+      }));
+    },
+    [commit],
+  );
+
   const selectedSurface = project.surfaces.find((s) => s.id === selectedSurfaceId) ?? null;
 
   return {
@@ -1171,6 +1248,8 @@ export function useProjectStore() {
     applyAutoMappedScene,
     remixCurrentScene,
     shuffleSceneVisuals,
+    applyAiDirectorPreset,
+    addSourceToAllSurfaces,
     transformAllSurfaces,
     addSource,
     addShaderSourceAndAssign,

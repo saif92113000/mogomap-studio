@@ -19,16 +19,162 @@ export interface AiLayoutSuggestion {
   reason: string;
 }
 
+export interface AiSceneDirectorPreset {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  paletteId: string;
+  wallShader: string;
+  accentShaders: string[];
+  borderColor: string;
+  borderEnabled: boolean;
+  fxPreset: {
+    glow?: number;
+    scanlines?: number;
+    glitch?: number;
+    kaleido?: number;
+    strobe?: number;
+    invert?: boolean;
+  };
+}
+
+export const AI_SCENE_DIRECTORS: AiSceneDirectorPreset[] = [
+  {
+    id: 'dir-tron',
+    name: 'Tron Legacy Grid',
+    badge: 'Tron',
+    description: 'Cyan & orange light-cycle horizon, identity discs, laser edge glow & subtle CRT lines.',
+    paletteId: 'tron-legacy',
+    wallShader: 'tronlegacy',
+    accentShaders: ['trondisc', 'cybercircuit', 'tunnel', 'scanlines'],
+    borderColor: '#00f0ff',
+    borderEnabled: true,
+    fxPreset: { glow: 0.45, scanlines: 0.25, glitch: 0, kaleido: 0, strobe: 0, invert: false },
+  },
+  {
+    id: 'dir-matrix',
+    name: 'Matrix Digital Vault',
+    badge: 'Matrix',
+    description: 'Cascading emerald digital glyphs, holographic construct grids & CRT phosphor scanlines.',
+    paletteId: 'matrix-core',
+    wallShader: 'matrixcode',
+    accentShaders: ['matrixgrid', 'matrixrain', 'cybercircuit', 'scanlines'],
+    borderColor: '#00ff66',
+    borderEnabled: true,
+    fxPreset: { glow: 0.35, scanlines: 0.42, glitch: 0.14, kaleido: 0, strobe: 0, invert: false },
+  },
+  {
+    id: 'dir-cyberpunk',
+    name: 'Cyberpunk Night City',
+    badge: 'Cyberpunk',
+    description: 'Neon magenta/cyan rain-slicked skyline, neural PCB circuits & chromatic RGB glitch FX.',
+    paletteId: 'cyberpunk-2077',
+    wallShader: 'cybercity',
+    accentShaders: ['cybercircuit', 'synthwave', 'cybergrid', 'rain'],
+    borderColor: '#ff007f',
+    borderEnabled: true,
+    fxPreset: { glow: 0.5, scanlines: 0.22, glitch: 0.28, kaleido: 0, strobe: 0, invert: false },
+  },
+  {
+    id: 'dir-psychedelic',
+    name: 'Psychedelic Dreamscape',
+    badge: 'Psychedelic',
+    description: 'Iridescent liquid mandalas, Möbius wormholes & glowing kaleidoscope prism mirrors.',
+    paletteId: 'psychedelic-prism',
+    wallShader: 'psychedelic',
+    accentShaders: ['acidtunnel', 'kaleido', 'spiral', 'plasma'],
+    borderColor: '#ff00e5',
+    borderEnabled: true,
+    fxPreset: { glow: 0.55, scanlines: 0, glitch: 0, kaleido: 6, strobe: 0, invert: false },
+  },
+  {
+    id: 'dir-artwork',
+    name: 'Living Art Gallery',
+    badge: 'Artwork',
+    description: 'Van Gogh Starry Night impasto, Kintsugi liquid gold veins & Bauhaus modernist art.',
+    paletteId: 'starry-gallery',
+    wallShader: 'vangogh',
+    accentShaders: ['kintsugi', 'bauhaus', 'stainedglass', 'marble'],
+    borderColor: '#fbbf24',
+    borderEnabled: true,
+    fxPreset: { glow: 0.22, scanlines: 0, glitch: 0, kaleido: 0, strobe: 0, invert: false },
+  },
+  {
+    id: 'dir-soft-lounge',
+    name: 'Soft Pastel Aura Lounge',
+    badge: 'Soft Modern',
+    description: 'Dreamy pastel aurora ribbons, liquid marble & soft rose-sky atmospheric light.',
+    paletteId: 'soft-pastel',
+    wallShader: 'aurora',
+    accentShaders: ['marble', 'sakura', 'bauhaus', 'nebula'],
+    borderColor: '#a78bfa',
+    borderEnabled: false,
+    fxPreset: { glow: 0.25, scanlines: 0, glitch: 0, kaleido: 0, strobe: 0, invert: false },
+  },
+];
+
 interface ThemeRule {
   keywords: string[];
   name: string;
   colorA: string;
   colorB: string;
-  style: 'radial' | 'waves' | 'particles' | 'grid' | 'mandala' | 'plasma';
+  style:
+    | 'tron'
+    | 'matrix'
+    | 'cyberpunk'
+    | 'psychedelic'
+    | 'artwork'
+    | 'radial'
+    | 'waves'
+    | 'particles'
+    | 'grid'
+    | 'mandala'
+    | 'plasma';
   templateId: string;
 }
 
 const THEME_RULES: ThemeRule[] = [
+  {
+    keywords: ['tron', 'light cycle', 'disc', 'legacy', 'grid', 'arcade'],
+    name: 'AI Tron Light Grid',
+    colorA: '#00f0ff',
+    colorB: '#ff6a00',
+    style: 'tron',
+    templateId: 'synthwave-arcade',
+  },
+  {
+    keywords: ['matrix', 'hacker', 'code', 'binary', 'terminal', 'green rain', 'digital'],
+    name: 'AI Matrix Code Rain',
+    colorA: '#00ff66',
+    colorB: '#008f39',
+    style: 'matrix',
+    templateId: 'synthwave-arcade',
+  },
+  {
+    keywords: ['cyber', 'cyberpunk', 'blade', 'glitch', 'neon', 'retro', '80s', 'synth', 'laser', 'future', 'sci-fi'],
+    name: 'AI Cyberpunk Pulse',
+    colorA: '#ff007f',
+    colorB: '#00f0ff',
+    style: 'cyberpunk',
+    templateId: 'synthwave-arcade',
+  },
+  {
+    keywords: ['psychedelic', 'acid', 'trip', 'trippy', 'kaleido', 'fractal', 'rainbow', 'prism', 'hypno', 'vortex'],
+    name: 'AI Psychedelic Prism',
+    colorA: '#ff00e5',
+    colorB: '#00ffcc',
+    style: 'psychedelic',
+    templateId: 'dj-booth-stage',
+  },
+  {
+    keywords: ['art', 'artwork', 'painting', 'van gogh', 'starry', 'oil', 'watercolor', 'kintsugi', 'bauhaus', 'museum', 'gallery', 'canvas', 'abstract'],
+    name: 'AI Living Artwork',
+    colorA: '#fbbf24',
+    colorB: '#2563eb',
+    style: 'artwork',
+    templateId: 'gallery-triptych',
+  },
   {
     keywords: ['diwali', 'diya', 'rangoli', 'mandala', 'festival', 'indian', 'wedding', 'bollywood', 'gold', 'royal'],
     name: 'AI Golden Mandala',
@@ -46,15 +192,7 @@ const THEME_RULES: ThemeRule[] = [
     templateId: 'dj-booth-stage',
   },
   {
-    keywords: ['cyber', 'neon', 'retro', '80s', 'synth', 'matrix', 'laser', 'future', 'sci-fi', 'tron'],
-    name: 'AI Cyber Horizon',
-    colorA: '#ff2e93',
-    colorB: '#00e5ff',
-    style: 'grid',
-    templateId: 'synthwave-arcade',
-  },
-  {
-    keywords: ['ocean', 'water', 'sea', 'wave', 'rain', 'blue', 'aqua', 'underwater', 'chill', 'sleep', 'calm', 'zen'],
+    keywords: ['ocean', 'water', 'sea', 'wave', 'rain', 'blue', 'aqua', 'underwater', 'chill', 'sleep', 'calm', 'zen', 'pastel', 'soft'],
     name: 'AI Tranquil Waves',
     colorA: '#00f0b5',
     colorB: '#0284c7',
@@ -103,19 +241,117 @@ export function generateLocalShaderFromPrompt(rawPrompt: string): AiShaderResult
   // Override colors if user explicitly mentions a color name
   let colorA = matched.colorA;
   let colorB = matched.colorB;
-  if (lower.includes('pink') || lower.includes('rose')) colorA = '#ff2e93';
-  if (lower.includes('green') || lower.includes('emerald')) colorA = '#00f0b5';
-  if (lower.includes('cyan') || lower.includes('ice')) colorB = '#22d3ee';
+  if (lower.includes('pink') || lower.includes('rose') || lower.includes('magenta')) colorA = '#ff2e93';
+  if (lower.includes('green') || lower.includes('emerald')) colorA = '#00ff66';
+  if (lower.includes('cyan') || lower.includes('ice')) colorB = '#00f0ff';
   if (lower.includes('gold') || lower.includes('yellow')) colorA = '#ffd25a';
   if (lower.includes('red') || lower.includes('crimson')) colorA = '#ff3b30';
+  if (lower.includes('orange') || lower.includes('amber')) colorB = '#ff6a00';
+  if (lower.includes('purple') || lower.includes('violet')) colorA = '#a855f7';
   if (lower.includes('white') || lower.includes('silver')) colorB = '#e8eef5';
 
   const petals = (6 + (seed % 7)).toFixed(1);
   const freq = (3.5 + ((seed >> 3) % 5) * 0.65).toFixed(2);
-  const speedMul = lower.includes('slow') || lower.includes('sleep') || lower.includes('calm') ? '0.45' : lower.includes('fast') || lower.includes('rave') ? '1.45' : '0.85';
+  const speedMul = lower.includes('slow') || lower.includes('sleep') || lower.includes('calm') ? '0.45' : lower.includes('fast') || lower.includes('rave') ? '1.45' : '0.9';
 
   let glsl: string;
-  if (matched.style === 'mandala') {
+  if (matched.style === 'tron') {
+    glsl = `// Prompt: ${prompt.replace(/[^\w\s-]/g, '')}
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 uv = vUv;
+  float t = uTime * uSpeed * ${speedMul};
+  float h = 0.48;
+  vec3 col = vec3(0.004, 0.01, 0.022);
+  if (uv.y >= h) {
+    float z = 0.34 / max(uv.y - h, 0.01);
+    float x = (uv.x - 0.5) * z * 2.3 * uScale;
+    vec2 g = abs(fract(vec2(x, z * 1.5 - t * 2.4)) - 0.5);
+    float grid = clamp((0.015 / max(g.x, 0.004) + 0.015 / max(g.y, 0.004)) * 0.16, 0.0, 1.6) * smoothstep(20.0, 1.0, z);
+    float trail = exp(-abs(x - sin(t * 0.6) * 1.3) * 7.0) * smoothstep(18.0, 1.0, z);
+    col += uColorA * grid * (0.95 + uBass * 0.6) + uColorB * trail * 1.4;
+  } else {
+    vec2 p = vec2((uv.x - 0.5) * aspect, h - uv.y - 0.14);
+    float disc = exp(-abs(length(p) - 0.15) * 38.0);
+    col += uColorA * disc * 1.25 + uColorB * exp(-abs(length(p) - 0.1) * 44.0);
+  }
+  col += mix(uColorA, uColorB, 0.5) * exp(-abs(uv.y - h) * 30.0) * (1.0 + uBeat * 0.6);
+  fragColor = vec4(col, 1.0);
+}`;
+  } else if (matched.style === 'matrix') {
+    glsl = `// Prompt: ${prompt.replace(/[^\w\s-]/g, '')}
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * uSpeed * ${speedMul};
+  vec2 g = uv * vec2(38.0 * uScale, 24.0 * uScale);
+  vec2 id = floor(g);
+  vec2 f = fract(g);
+  float colRnd = hash21(vec2(id.x, 7.31));
+  float head = fract(id.y / 24.0 - t * (0.14 + colRnd * 0.28) + colRnd * 9.0);
+  float trail = pow(clamp(1.0 - head, 0.0, 1.0), 3.4);
+  float lead = smoothstep(0.94, 1.0, 1.0 - head);
+  vec2 sub = floor(f * vec2(4.0, 5.0));
+  float bit = step(0.45, hash21(vec2(id.x * 11.3 + sub.x, id.y * 17.7 + sub.y + floor(t * 7.0))));
+  float pad = step(0.14, f.x) * step(f.x, 0.86) * step(0.12, f.y) * step(f.y, 0.88);
+  vec3 col = vec3(0.0, 0.015, 0.006);
+  col += mix(uColorB, uColorA, trail) * bit * pad * trail * (1.35 + uBass * 0.6);
+  col += vec3(0.88, 1.0, 0.92) * bit * pad * lead * (1.5 + uBeat * 0.7);
+  fragColor = vec4(col, 1.0);
+}`;
+  } else if (matched.style === 'cyberpunk') {
+    glsl = `// Prompt: ${prompt.replace(/[^\w\s-]/g, '')}
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * ${freq} * uScale;
+  float t = uTime * uSpeed * ${speedMul};
+  vec2 id = floor(p);
+  vec2 f = fract(p) - 0.5;
+  float r = hash21(id);
+  if (r > 0.5) f.x = -f.x;
+  float trace = smoothstep(0.07, 0.01, min(abs(f.x + f.y - 0.5), abs(f.x + f.y + 0.5)));
+  float scan = exp(-abs(vUv.y - fract(t * 0.35)) * 22.0);
+  float pulse = pow(0.5 + 0.5 * sin(length(id) - t * 3.5), 4.0);
+  vec3 col = vec3(0.012, 0.008, 0.028);
+  col += uColorA * trace * (0.65 + pulse * 1.1) * (1.0 + uBass * 0.6);
+  col += uColorB * (scan * 1.15 + smoothstep(0.14, 0.06, length(f)) * 0.85) * (1.0 + uBeat * 0.6);
+  fragColor = vec4(col, 1.0);
+}`;
+  } else if (matched.style === 'psychedelic') {
+    glsl = `// Prompt: ${prompt.replace(/[^\w\s-]/g, '')}
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.3 * uScale;
+  float t = uTime * uSpeed * ${speedMul};
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float seg = 6.2831853 / ${petals};
+  float ka = abs(mod(a + t * 0.28, seg) - seg * 0.5);
+  vec2 kp = vec2(cos(ka), sin(ka)) * r;
+  float n = fbm(kp * ${freq} + vec2(sin(t), cos(t * 0.8)) * 0.6);
+  float ph = n * 3.2 + sin(r * 7.0 - t * 2.2) * 0.6 + t * 0.55;
+  vec3 prism = 0.5 + 0.5 * cos(ph * 3.14159 + vec3(0.0, 2.094, 4.188));
+  vec3 col = mix(prism, mix(uColorA, uColorB, 0.5 + 0.5 * sin(ph * 2.0)), 0.35) * (0.95 + uBass * 0.6 + uBeat * 0.35);
+  fragColor = vec4(col, 1.0);
+}`;
+  } else if (matched.style === 'artwork') {
+    glsl = `// Prompt: ${prompt.replace(/[^\w\s-]/g, '')}
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.3 * uScale;
+  float t = uTime * uSpeed * ${speedMul} * 0.45;
+  vec2 q = p;
+  for (int i = 0; i < 3; i++) {
+    float ang = fbm(q * 1.45 + t * 0.2) * 6.2831;
+    q += vec2(cos(ang), sin(ang)) * 0.22;
+  }
+  float paint = fbm(q * 4.2 + t * 0.18);
+  float vein = 1.0 - smoothstep(0.0, 0.036, abs(fbm(q * 2.2) - 0.5));
+  vec3 col = mix(vec3(0.03, 0.05, 0.14), uColorB, smoothstep(0.18, 0.82, paint));
+  col = mix(col, uColorA, smoothstep(0.55, 0.92, paint) * 0.72);
+  col += mix(uColorA, vec3(1.0, 0.96, 0.84), 0.4) * vein * (1.2 + uBeat * 0.5);
+  fragColor = vec4(col, 1.0);
+}`;
+  } else if (matched.style === 'mandala') {
     glsl = `// Prompt: ${prompt.replace(/[^\w\s-]/g, '')}
 void main() {
   float aspect = uResolution.x / max(uResolution.y, 1.0);
@@ -226,7 +462,7 @@ void main() {
     colorB,
     recommendedTemplateId: matched.templateId,
     engine: 'local-instant',
-    note: 'Generated instantly offline by MoGoMap Local AI (0 API cost).',
+    note: `Generated offline (${matched.style.toUpperCase()} engine · 0ms · $0).`,
   };
 }
 
@@ -339,6 +575,22 @@ export function getAiLayoutSuggestions(roomHint = ''): AiLayoutSuggestion[] {
       templateId: 'youtube-cinema',
       paletteId: 'nye-gold',
       reason: 'Plays any YouTube 4K ambient or VJ loop warped onto your wall',
+    },
+    {
+      id: 'sug-tron',
+      title: 'Tron & Cyberpunk Neon Arcade',
+      description: 'Infinite cyan/orange Tron floor grid, cyberpunk skyline & laser-trimmed frames.',
+      templateId: 'synthwave-arcade',
+      paletteId: 'tron-legacy',
+      reason: 'Best for gaming setups, Tron/Matrix vibes & futuristic wall mapping',
+    },
+    {
+      id: 'sug-art',
+      title: 'Living Fine Art Gallery Wall',
+      description: '3 museum gallery frames running Starry Night, Kintsugi Gold & Bauhaus kinetic art.',
+      templateId: 'gallery-triptych',
+      paletteId: 'starry-gallery',
+      reason: 'Turns any blank room wall into a rotating modern art exhibition',
     },
     {
       id: 'sug-arch',

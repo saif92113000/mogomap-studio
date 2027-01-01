@@ -369,6 +369,43 @@ export const REMIX_THEMES: RemixTheme[] = [
     physicsMode: 'orbs',
     borderColor: '#ff6b2b',
   },
+  {
+    id: 'tron-grid',
+    name: 'Tron Legacy Grid',
+    description: 'Infinite cyan & orange light-cycle horizon with glowing identity discs on wall frames.',
+    paletteId: 'tron-legacy',
+    wallShader: 'tronlegacy',
+    objectShaders: ['trondisc', 'cybercircuit', 'scanlines', 'tunnel'],
+    borderColor: '#00f0ff',
+  },
+  {
+    id: 'matrix-vault',
+    name: 'Matrix Digital Vault',
+    description: 'Cascading emerald digital code rain and holographic construct walls.',
+    paletteId: 'matrix-core',
+    wallShader: 'matrixcode',
+    objectShaders: ['matrixgrid', 'matrixrain', 'cybercircuit', 'scanlines'],
+    borderColor: '#00ff66',
+  },
+  {
+    id: 'psychedelic-dream',
+    name: 'Psychedelic Dreamscape',
+    description: 'Iridescent liquid mandalas, Möbius wormholes, and hyper-color fractal waves.',
+    paletteId: 'psychedelic-prism',
+    wallShader: 'psychedelic',
+    objectShaders: ['acidtunnel', 'kaleido', 'spiral', 'plasma'],
+    physicsMode: 'orbs',
+    borderColor: '#ff00e5',
+  },
+  {
+    id: 'living-gallery',
+    name: 'Living Fine Art Gallery',
+    description: 'Transform your room into a Van Gogh Starry Night, Kintsugi Gold & Bauhaus museum.',
+    paletteId: 'starry-gallery',
+    wallShader: 'vangogh',
+    objectShaders: ['kintsugi', 'bauhaus', 'stainedglass', 'marble'],
+    borderColor: '#fbbf24',
+  },
 ];
 
 /**

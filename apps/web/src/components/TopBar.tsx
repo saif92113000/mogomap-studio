@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ProjectSettings, UiMode } from '@mogomap/engine';
+import type { ProjectSettings, UiMode, UiTheme } from '@mogomap/engine';
 import {
   Activity,
   Crosshair,
@@ -9,6 +9,7 @@ import {
   Hand,
   Mic,
   MicOff,
+  Moon,
   Pause,
   Play,
   QrCode,
@@ -18,6 +19,7 @@ import {
   SlidersHorizontal,
   Snowflake,
   Square,
+  Sun,
   Undo2,
   Zap,
 } from 'lucide-react';
@@ -43,6 +45,7 @@ interface TopBarProps {
   onToggleAudio: () => void;
   onTapBpm: () => void;
   onChangeUiMode: (mode: UiMode) => void;
+  onChangeUiTheme: (theme: UiTheme) => void;
   onOpenLiveArScan: () => void;
   onEnterLiveAlign: () => void;
   onOpenConnect: () => void;
@@ -71,6 +74,7 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   onToggleAudio,
   onTapBpm,
   onChangeUiMode,
+  onChangeUiTheme,
   onOpenLiveArScan,
   onEnterLiveAlign,
   onOpenConnect,
@@ -78,6 +82,8 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   onOpenAdmin,
   onEnterPresent,
 }) => {
+  const isSoft = settings.uiTheme === 'soft-aura';
+
   return (
     <header className="topbar">
       <div className="topbar-group">
@@ -200,9 +206,18 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
         )}
         <button
           type="button"
+          className={`btn btn-icon ${isSoft ? 'btn-active' : ''}`}
+          onClick={() => onChangeUiTheme(isSoft ? 'dark' : 'soft-aura')}
+          title={isSoft ? 'Switch to Obsidian Dark Theme' : 'Switch to Soft Aura Modern Pastel Theme'}
+          aria-label="Toggle Studio Appearance Theme"
+        >
+          {isSoft ? <Moon size={15} /> : <Sun size={15} />}
+        </button>
+        <button
+          type="button"
           className="btn btn-icon"
           onClick={onOpenAdmin}
-          title="Admin & Studio Settings (AI, Performance, MIDI, Multi-Projector)"
+          title="Admin & Studio Settings (Theme, AI, Performance, MIDI, Multi-Projector)"
           aria-label="Admin & Studio Settings"
         >
           <Settings size={15} />
