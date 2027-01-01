@@ -65,45 +65,40 @@
 
 ---
 
-## Complete Feature Set
+## Complete Feature Set (100% Free, Zero MacBook, Integrated-GPU Friendly)
 
-### Freestyle Canvas, Laser Paint &amp; Warping
-- **Start From Scratch (`Blank Canvas`)** — 1-tap pure black empty canvas (no forced pre-made squares!) with a ready **Laser Paint** layer, plus **iPhone Quick Freestyle Bar** (`Blank`, `Trace`, `Paint`, `Dark Align`, `Undo`) right at the top of the phone screen.
-- **Live Freestyle Laser Paint (`Paint`)** — drag your finger on iPhone 16 Pro Max to paint glowing neon/laser art, write `"HAPPY 2027!"`, or outline room objects live onto your wall (6 neon colors, S/M/L brush, Undo stroke, Clear).
-- **True Projective Homography (WebGL2 GLSL ES 3.00)** — DLT 3×3 matrix solved &amp; inverted per pixel so straight lines stay razor-sharp in real 3D perspective (no affine diagonal seam distortion).
-- **8 Freestyle Shapes &amp; Masks**:
-  - **Quad** — 4-corner perspective warp
-  - **Curved Smooth Mesh** (`3×3`, `4×4`, `6×6`) — **Catmull-Rom bicubic subdivision** for silky curves around pillars, curtains, sofas, and lamps
-  - **Circle / Ellipse / Dome** — perspective-tilted smooth anti-aliased SDF portal
-  - **Triangle** — architectural facets &amp; wedges
-  - **Click-to-Draw Polygon** — place arbitrary vertices, tap cyan **midpoint dots** to split any edge, and toggle **Smooth Organic Curves** (Chaikin corner-cutting!) for fluid silhouettes
-  - **Freehand Trace Brush** (`Trace`) — drag your finger/mouse around any object; automatically simplified via **Ramer-Douglas-Peucker** into clean editable vertices
-  - **Subtractive &amp; Inverted Cutout Masks** (`Mask` / `Cutout`) — cleanly blackout TVs, picture frames, mullions, and wall switches with smooth feathered blur &amp; optional Smooth Organic Curves
-- **MadMapper-Style Input Slice / UV Crop** — visual 16:9 crop preview box + 1-tap **Match Slice to Wall Position** to spread one video/shader seamlessly across multiple separate panels or shelves!
-- **Wall Trace Photo (Editor-Only)** — snap a photo of your room wall from your iPhone 16 Pro Max and trace shapes/masks directly over it (never shown on projector output).
-- **Live Dark Wall Alignment (`Align` / `A`)** — hides all studio panels on a 100% pure black screen with glowing circular handles + Nudge D-Pad so you can map directly onto your wall in a dark room, then tap **Lock &amp; Present**!
-- **iPhone 16 Pro Max Touch Ergonomics** — **2.5× Touch Magnifying Loupe** above your fingertip, extra-large `28px` touch handles, floating **Nudge D-Pad**, smart **Snapping**, **Solo (`S`)**, and **50-step Undo/Redo**.
+### Apple 2027 "Liquid Glass" UI, Easy Mode &amp; Admin Control Center
+- **Zero-Lag Liquid Glass Design** — luminous specular top rims, satin-obsidian floating panels, and an iPhone floating capsule bottom dock built with zero heavy blur-over-WebGL so it stays locked at 60–120fps on **iPhone 16 Pro Max** and **HP EliteBook integrated graphics**.
+- **Easy Mode ↔ Studio Mode** — 1-tap toggle in the top bar between a guided 4-step **Easy Show Wizard** (*Pick Show → Fit Wall → Music &amp; Palettes → Present Live*) and full **Pro Studio Mode**.
+- **Admin &amp; Settings Control Center** (`⚙`) — Apple-Settings-style switches to enable/disable **AI Creative Studio**, **Spatial Camera Calibration**, **Auto-VJ Music Director**, **WebMIDI**, and **Camera Hand-Wave Gestures**, choose a GPU **Performance Profile** (`Eco` / `Balanced` / `Ultra`), configure optional localhost-only **Ollama**, tune **Multi-Projector Edge Blending**, clear IndexedDB media cache, or factory-reset.
+
+### Free Local AI Creative Studio &amp; Spatial Camera Mapping (`$0`, 100% Local)
+- **Offline Prompt → Live 60fps GLSL Visual** — type any mood or festival (*"Diwali golden rangoli mandala"*, *"Cyberpunk laser rain"*, *"Calm ocean sleep"*) to synthesize guaranteed-valid WebGL2 shaders in 0ms with zero cloud API keys.
+- **Optional Local Ollama Bridge (HP EliteBook)** — toggle local Ollama (`http://127.0.0.1:11434`, e.g. `qwen2.5-coder:3b`) with strict localhost-only anti-SSRF validation, live WebGL2 compile checking, and seamless offline fallback.
+- **2-Second Projector-Camera Calibration &amp; 1-Tap AI Tap-to-Map** — project 4 glowing corner markers (`calibration-markers`), snap your wall photo on iPhone, drag TL/TR/BR/BL dots to solve the exact 3×3 camera-to-projector homography, then **tap any physical object** to auto-segment &amp; create a mapped Polygon or Blackout Cutout Mask — plus **1-Tap Auto-Detect Dark TV Screen**!
+- **Camera Hand-Wave Gesture Control** (`<1% CPU`) — wave left/right to switch Cues or trigger a burst laser Flash hands-free.
+- **AI Layout Recommender** — instant room layout + palette recommendations tailored to your party, TV wall, cozy room, or ceiling.
+
+### Freestyle Canvas, 3D Surface Mapping, Bezier &amp; Layer Groups
+- **3D Surface Mapping &amp; iPhone LiDAR `.OBJ` Import** — built-in 3D wireframe/faceted sculptures (*Crystal*, *Cube*, *Pyramid*, *Torus*) plus a strictly bounded Wavefront `.obj` importer (`<= 2MB`) so you can load free iPhone LiDAR scans from Scaniverse or Polycam straight onto any mapped surface!
+- **Layer Groups / Folders** — organize surfaces into named color-coded groups (*Left Wall*, *Ceiling*, *Stage*) with shared group visibility &amp; master group opacity multipliers.
+- **True Cubic Bezier Curves + Tension Slider** — toggle smooth Cubic Bezier curves on any Polygon or Mask and sculpt organic arches &amp; silhouettes with the **Bezier Curve Tension** slider.
+- **Start From Scratch (`Blank Canvas`) &amp; Laser Paint (`Paint`)** — 1-tap pure black canvas + glowing neon finger-painting right onto your wall.
+- **8 Freestyle Shapes &amp; Masks** — Quad, Catmull-Rom Bicubic Curved Mesh (`3×3`/`4×4`/`6×6`), Circle/Dome, Triangle, Polygon, Freehand Trace Brush, Subtractive/Inverted Feathered Masks, plus MadMapper-style **Input Slice / UV Crop**.
+- **Live Dark Wall Alignment (`Align` / `A`)** &amp; **iPhone 16 Pro Max Touch Ergonomics** — 2.5× Touch Magnifying Loupe, `28px` touch handles, Nudge D-Pad, Snapping, Solo (`S`), and 50-step Undo/Redo.
 
 ### Visual Sources, YouTube 4K, Colors &amp; 32 Live GPU Visuals/Textures
-- **32 Built-In Real-Time GPU Shaders &amp; Architectural Textures** (filterable across 7 categories, 0 external downloads):
-  - **Party &amp; NYE (4)**: *Synthwave Horizon*, *Club Laser Beams*, *Golden Confetti*, *NYE Fireworks*
-  - **Architectural &amp; VJ Textures (9)**: *Neon Bricks*, *Gold Marble*, *Laser Scanlines*, *Stained Glass*, *Holo Voronoi*, *Optical Spiral*, *Molten Obsidian*, *Crystal Facets*, *3D Optical Cubes*
-  - **MoGo 4 Laser Specials (4)**: *Gold Champagne*, *Solar Sunset*, *Lunar Eclipse*, *Water Ripple*
-  - **Audio Reactive (3)**: *Audio Pulse*, *Tesla Lightning*, *Soundwave Ribbons*
-  - **Ambient, Geometric &amp; Nature (12)**: *Aurora Laser*, *Cosmic Nebula*, *Neon Tunnel*, *Liquid Plasma*, *Cyber Grid*, *Cyber Matrix Rain*, *Starfield Drift*, *Ember Hearth*, *Geometric Kaleido*, *Rain on Glass*, *Sakura Night Mist*, *Bioluminescent Reef*
-- **Perspective-Warped YouTube 4K Video Surfaces** — paste any YouTube URL (standard, `youtu.be`, Shorts, Live, Music, or copied iPhone share text) **or tap 6 built-in 4K VJ presets** (*4K Fireworks*, *Cozy Fireplace 60fps*, *Neon Sci-Fi Tunnel*, *Abstract Neon Loop*, *Northern Lights*, *2027 Global Fireworks*) and warp it in exact 3D perspective onto any Quad, Circle, Triangle, or Polygon using `matrix3d` homography! Includes 1-tap **YT Play** &amp; **Control YT** interactive mode for iPhone Safari play/unmute/quality controls.
-- **Local &amp; Remote Media**: Upload **Videos** (loop, mute, pause, speed; persisted in IndexedDB), **Photos**, **Direct `.mp4`/`.png` URLs**, **Live Camera** (`getUserMedia`), **Desktop Screen / Browser Tab Capture** (`getDisplayMedia`), **Solid &amp; 2-Color Gradients** (with angle control), and **Calibration Test Patterns**.
-- **NYE 2027 Live Countdown &amp; Custom Text Banners** — counts down in your device's local timezone and bursts into animated confetti + `"HAPPY NEW YEAR 2027"` at midnight, complete with a **Test 10s Drop** rehearsal button!
-- **Live GLSL Shader Editor** — write and hot-compile custom GLSL ES 3.00 fragment shaders with live error reporting.
+- **32 Built-In Real-Time GPU Shaders &amp; Architectural Textures** across 7 categories (*Party*, *Texture*, *Laser Filter*, *Ambient*, *Geometric*, *Nature*, *Audio*).
+- **Perspective-Warped YouTube 4K Video Surfaces** — paste any YouTube URL (standard, `youtu.be`, Shorts, Live, Music, or iPhone share text) or tap 6 built-in 4K VJ presets with 1-tap **YT Play** &amp; **Control YT**.
+- **Local &amp; Remote Media** — Videos (IndexedDB-persisted), Photos, Direct URLs, Live Camera, Screen/Tab Capture, Solid/Gradient fills, NYE 2027 Live Countdown, Custom Typography, Calibration Patterns, and Live GLSL Editor.
 
-### Effects, 21 Ready-Made Templates &amp; Live Show Control
-- **GPU Laser Edge Trim FX** — crisp animated chasing neon/laser outline along any mapped surface perimeter (looks stunning on the MoGo 4 Laser's triple-laser optics!).
-- **10 One-Tap Scene Color Palettes** (*NYE Gold*, *Laser Cyber*, *Aurora*, *Solar Ember*, *Neon Rose*, *Emerald Zen*, *Deep Ocean*, *Royal Dusk*, *Lunar Ice*, *Pure Laser*) for single surface or whole-scene re-theming.
-- **21 Curated One-Tap Templates** (filterable by *Event*, *Home*, *Architectural*, *Creative*, *Calibration*): *New Year's Eve 2027 Show (4 cues)*, *Blank Freestyle Canvas*, *YouTube Cinema &amp; Laser Halo*, *Cyberpunk DJ Booth &amp; Stage (3 cues)*, *Cozy Fireplace &amp; Mantel Wall*, *3D Floating Hologram Prism*, *Cathedral Stained Glass Wall*, *Ceiling Nebula &amp; Sakura Chill (3 cues)*, *Synthwave 80s Arcade Wall*, *Festival Mirror Triptych*, *Memory Wall Collage (5 Frames)*, *VIP Lounge &amp; Neon Bar Sign (2 cues)*, *3D Isometric Cube / Box*, *Living Room Art Gallery*, *Doorway &amp; Arch Portal*, *Fake Rainy Window*, *Ceiling Planetarium*, *Cabinet &amp; Shelf Cubes (3×2)*, *TV / Monitor Halo Cutout*, *Curved Wall / Pillar Mesh (4×4)*, and *MoGo 4 Laser Calibration Rig*.
-- **Cue Deck &amp; 1-Tap Auto-Show** — smooth eased crossfades between scenes while keeping your wall warp locked, plus a 1-tap **Auto** button in the mobile quick bar.
-- **Dual Beat-Sync Engine**: Live **Microphone FFT** (`Mic`) + offline **Tap-BPM Tempo Clock** (works 100% over LAN HTTP without needing mic permissions!).
-- **Hold-to-Flash Blinder (`Flash` / `Spacebar`)**, **Master Blackout (`B`)**, **Freeze Frame**, and **Easy Quick Controls** (Projector Brightness, Mirror H, Flip V).
-- **XGIMI MoGo 4 Laser Optics Profile**: Native `1920×1080` preset, **BT.2020 Triple-Laser Vivid Boost**, and **DLP Black Floor Clamp** (kills faint grey projector spill outside mapped shapes).
+### Pro Music, Auto-VJ, Playlists, MIDI, OSC, Multi-Projector &amp; Community Hub
+- **Pro Music &amp; Auto-VJ Director** — Microphone FFT, **Windows 11 System Audio Loopback** (sync straight to Spotify/YouTube without a mic!), offline **Tap-BPM Clock**, real-time **Kick/Snare/Drop + Mood Detection** (`CHILL`/`GROOVE`/`ENERGY`/`DROP`), Auto-VJ drop cue switching, and **Per-Layer Audio Target** routing (`Full`, `Brightness`, `Laser Trim`, `Scale`, `Hue`).
+- **21 Built-In Stages + Open-Source Community Preset Hub** — 1-tap install curated community packs offline, plus `.mogomap.json` export/import.
+- **Cues &amp; Unattended Show Playlists** — queue Cues with custom dwell durations for hands-free parties.
+- **WebMIDI (`MIDI Learn`) &amp; Local OSC HTTP Trigger** — map any USB/Bluetooth MIDI pad/knob, or trigger `blackout`/`flash`/`brightness`/`cue` over LAN via `/api/osc?cmd=...`.
+- **Multi-Projector Edge Blending** — span 2 projectors across a giant wall using `?mode=output&slice=left&blend=0.14` and `?mode=output&slice=right&blend=0.14`.
+- **XGIMI MoGo 4 Laser Optics Profile** — Native `1920×1080`, **BT.2020 Triple-Laser Vivid Boost**, and **DLP Black Floor Clamp**.
 
 ---
 

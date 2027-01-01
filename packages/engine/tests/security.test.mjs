@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  autoDetectDarkScreenRect,
+  CALIBRATION_MARKER_POINTS,
+  COMMUNITY_PRESETS,
   decodeProjectFromHash,
   extractYouTubeVideoId,
+  generateLocalShaderFromPrompt,
+  isSafeLocalOllamaUrl,
   isSafeMediaUrl,
+  mapCameraPolygonToProjector,
   MAPPING_TEMPLATES,
+  MotionGestureDetector,
+  parseObjMesh,
   parseProjectJson,
+  SCENE_PALETTES,
+  segmentObjectAtTap,
   SHADER_LIBRARY,
+  solveCameraToProjectorHomography,
+  tessellateBezierPolygon,
   YOUTUBE_VJ_PRESETS,
 } from '../dist/index.js';
 
@@ -23,6 +35,19 @@ test('isSafeMediaUrl blocks XSS and unsafe URI schemes', () => {
   assert.equal(isSafeMediaUrl('data:image/png;base64,iVBORw0KGgo='), true);
 });
 
+test('isSafeLocalOllamaUrl strictly enforces localhost-only anti-SSRF rules', () => {
+  assert.equal(isSafeLocalOllamaUrl('http://127.0.0.1:11434'), true);
+  assert.equal(isSafeLocalOllamaUrl('http://localhost:11434'), true);
+  assert.equal(isSafeLocalOllamaUrl('http://[::1]:11434'), true);
+
+  // Must block cloud metadata IPs, LAN/public hosts, and non-http schemes
+  assert.equal(isSafeLocalOllamaUrl('http://169.254.169.254/latest/meta-data/'), false);
+  assert.equal(isSafeLocalOllamaUrl('https://evil.example.com'), false);
+  assert.equal(isSafeLocalOllamaUrl('http://192.168.1.10:11434'), false);
+  assert.equal(isSafeLocalOllamaUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeLocalOllamaUrl('file:///etc/passwd'), false);
+});
+
 test('parseProjectJson strips unsafe URLs, clamps DoS limits, and blocks prototype pollution', () => {
   const maliciousJson = JSON.stringify({
     name: 'X'.repeat(500),
@@ -31,6 +56,7 @@ test('parseProjectJson strips unsafe URLs, clamps DoS limits, and blocks prototy
       traceImageUrl: 'javascript:alert(1)',
       outputTestPattern: 'not-a-pattern',
       blackFloorClamp: 999,
+      ollamaUrl: 'http://169.254.169.254/ssrf',
     },
     sources: [
       {
@@ -84,6 +110,7 @@ test('parseProjectJson strips unsafe URLs, clamps DoS limits, and blocks prototy
   assert.equal(parsed.settings.traceImageUrl, null);
   assert.equal(parsed.settings.outputTestPattern, null);
   assert.equal(parsed.settings.blackFloorClamp, 0.2);
+  assert.equal(parsed.settings.ollamaUrl, 'http://127.0.0.1:11434');
 
   assert.equal(parsed.sources[0].mediaUrl, undefined);
   assert.equal(parsed.sources[1].customGlsl.length, 32_768);
@@ -122,10 +149,11 @@ test('extractYouTubeVideoId accepts only valid YouTube video IDs and blocks phis
   assert.equal(extractYouTubeVideoId('https://youtube.com/watch?v=<script>123'), null);
 });
 
-test('all 21 mapping templates, 32 GPU shaders, and 6 YouTube presets are valid and unique', () => {
+test('all 21 mapping templates, 32 GPU shaders, 6 YouTube presets, and Community Hub are valid', () => {
   assert.ok(MAPPING_TEMPLATES.length >= 21, `Expected >=21 templates, got ${MAPPING_TEMPLATES.length}`);
   assert.ok(SHADER_LIBRARY.length >= 32, `Expected >=32 shaders, got ${SHADER_LIBRARY.length}`);
   assert.ok(YOUTUBE_VJ_PRESETS.length >= 6);
+  assert.ok(COMMUNITY_PRESETS.length >= 6);
 
   const shaderIds = new Set(SHADER_LIBRARY.map((s) => s.id));
   assert.equal(shaderIds.size, SHADER_LIBRARY.length, 'Duplicate shader IDs found');
@@ -156,5 +184,102 @@ test('all 21 mapping templates, 32 GPU shaders, and 6 YouTube presets are valid 
       }
     }
   }
+
+  const paletteIds = new Set(SCENE_PALETTES.map((p) => p.id));
+  for (const cp of COMMUNITY_PRESETS) {
+    assert.ok(paletteIds.has(cp.paletteId), `Community preset ${cp.id} references unknown palette ${cp.paletteId}`);
+    if (cp.templateId) {
+      assert.ok(tplIds.has(cp.templateId), `Community preset ${cp.id} references unknown template ${cp.templateId}`);
+    }
+  }
 });
+
+test('parseObjMesh parses valid Wavefront .obj and rejects oversized DoS payloads', () => {
+  const sampleObj = `
+    v 0 0 0
+    v 2 0 0
+    v 2 2 0
+    v 0 2 0
+    f 1 2 3 4
+  `;
+  const mesh = parseObjMesh(sampleObj);
+  assert.ok(mesh);
+  assert.equal(mesh.vertices.length, 4);
+  assert.equal(mesh.faces.length, 2); // quad triangulated cleanly into 2 tris
+
+  // Oversized > 2MB payload must be rejected
+  const huge = 'v 0 0 0\n'.repeat(300_000);
+  assert.equal(parseObjMesh(huge), null);
+});
+
+test('tessellateBezierPolygon generates smooth closed curve subdivisions', () => {
+  const quad = [
+    { x: 0.2, y: 0.2 },
+    { x: 0.8, y: 0.2 },
+    { x: 0.8, y: 0.8 },
+    { x: 0.2, y: 0.8 },
+  ];
+  const smooth = tessellateBezierPolygon(quad, 0.3, 6);
+  assert.equal(smooth.length, 24);
+  for (const p of smooth) {
+    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
+  }
+});
+
+test('generateLocalShaderFromPrompt produces valid GLSL ES 3.00 offline', () => {
+  const res = generateLocalShaderFromPrompt('Diwali golden rangoli pink sparkles');
+  assert.equal(res.engine, 'local-instant');
+  assert.ok(res.glsl.includes('void main()'));
+  assert.ok(res.glsl.includes('fragColor'));
+  assert.equal(res.colorA, '#ffd25a');
+});
+
+test('Spatial homography, 1-tap segmentation, dark TV detector & gesture tracker work accurately', () => {
+  const camCorners = [
+    { x: 0.2, y: 0.2 },
+    { x: 0.85, y: 0.25 },
+    { x: 0.8, y: 0.82 },
+    { x: 0.15, y: 0.78 },
+  ];
+  const H = solveCameraToProjectorHomography(camCorners);
+  assert.ok(H);
+  const mapped = mapCameraPolygonToProjector(camCorners, H);
+  for (let i = 0; i < 4; i++) {
+    assert.ok(Math.abs(mapped[i].x - CALIBRATION_MARKER_POINTS[i].x) < 0.01);
+    assert.ok(Math.abs(mapped[i].y - CALIBRATION_MARKER_POINTS[i].y) < 0.01);
+  }
+
+  // Synthetic 64x64 bright wall with a dark TV rectangle in the middle (x: 20..44, y: 20..44)
+  const w = 64;
+  const h = 64;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const inBox = x >= 20 && x <= 44 && y >= 20 && y <= 44;
+      rgba[idx] = inBox ? 10 : 210;
+      rgba[idx + 1] = inBox ? 10 : 210;
+      rgba[idx + 2] = inBox ? 10 : 210;
+      rgba[idx + 3] = 255;
+    }
+  }
+
+  const tvRect = autoDetectDarkScreenRect(rgba, w, h);
+  assert.ok(tvRect && tvRect.length === 4);
+  assert.ok(tvRect[0].x > 0.25 && tvRect[0].x < 0.36);
+  assert.ok(tvRect[1].x > 0.64 && tvRect[1].x < 0.75);
+
+  const tappedPoly = segmentObjectAtTap(rgba, w, h, 0.5, 0.5, 30);
+  assert.ok(tappedPoly.length >= 3);
+
+  // Gesture detector burst test
+  const det = new MotionGestureDetector();
+  const darkFrame = new Uint8ClampedArray(32 * 24 * 4);
+  const brightFrame = new Uint8ClampedArray(32 * 24 * 4).fill(240);
+  det.processFrame(darkFrame, 32, 24, 1000);
+  const res = det.processFrame(brightFrame, 32, 24, 2500);
+  assert.equal(res.gesture, 'burst');
+  assert.ok(res.motionIntensity > 0.8);
+});
+
 

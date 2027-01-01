@@ -1166,7 +1166,7 @@ export const MAPPING_TEMPLATES: MappingTemplate[] = [
 
 export function createInitialProject(): Project {
   const tpl = MAPPING_TEMPLATES[0]; // New Year's Eve 2027 Show!
-  const { sources, surfaces, cues } = tpl.createProject();
+  const { sources, surfaces, cues, groups } = tpl.createProject();
   return {
     version: 1,
     id: uid('proj'),
@@ -1175,8 +1175,10 @@ export function createInitialProject(): Project {
     settings: createDefaultSettings({
       activeCueId: cues[2]?.id ?? cues[0]?.id ?? null,
     }),
+    groups: groups ?? [],
     sources,
     surfaces,
     cues,
+    playlist: [],
   };
 }

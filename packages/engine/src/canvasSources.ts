@@ -12,6 +12,48 @@ export function drawTestPattern(
   ctx.fillStyle = '#07080a';
   ctx.fillRect(0, 0, w, h);
 
+  if (pattern === 'calibration-markers') {
+    ctx.fillStyle = '#050608';
+    ctx.fillRect(0, 0, w, h);
+    // Subtle reference boundary
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = Math.max(2, w / 640);
+    ctx.strokeRect(w * 0.12, h * 0.14, w * 0.76, h * 0.72);
+    const markers = [
+      { x: 0.12, y: 0.14, label: '1 · TL', col: '#ffd25a' },
+      { x: 0.88, y: 0.14, label: '2 · TR', col: '#22d3ee' },
+      { x: 0.88, y: 0.86, label: '3 · BR', col: '#10b981' },
+      { x: 0.12, y: 0.86, label: '4 · BL', col: '#ff2e93' },
+    ];
+    const r = Math.min(w, h) * 0.055;
+    for (const m of markers) {
+      const mx = m.x * w;
+      const my = m.y * h;
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.fillStyle = m.col;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(mx, my, r * 0.48, 0, Math.PI * 2);
+      ctx.fillStyle = '#050608';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(mx, my, r * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${Math.round(r * 0.46)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(m.label, mx, my + r * 1.55);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = `600 ${Math.round(Math.min(w, h) * 0.032)}px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('MOGOMAP CAMERA CALIBRATION · SNAP PHOTO FROM IPHONE', w * 0.5, h * 0.5);
+    ctx.restore();
+    return;
+  }
+
   if (pattern === 'white-field') {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);

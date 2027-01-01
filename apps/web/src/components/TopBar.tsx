@@ -1,17 +1,19 @@
 import React from 'react';
-import type { ProjectSettings } from '@mogomap/engine';
+import type { ProjectSettings, UiMode } from '@mogomap/engine';
 import {
   Activity,
   Crosshair,
   Eye,
   EyeOff,
   Grid,
+  Hand,
   Mic,
   MicOff,
   Pause,
   Play,
   QrCode,
   Redo2,
+  Settings,
   SlidersHorizontal,
   Snowflake,
   Square,
@@ -28,6 +30,7 @@ interface TopBarProps {
   canRedo: boolean;
   showHandles: boolean;
   audioActive: boolean;
+  gesturesRunning: boolean;
   syncStatus: SyncStatus;
   onUndo: () => void;
   onRedo: () => void;
@@ -38,9 +41,11 @@ interface TopBarProps {
   onToggleGrid: () => void;
   onToggleAudio: () => void;
   onTapBpm: () => void;
+  onChangeUiMode: (mode: UiMode) => void;
   onEnterLiveAlign: () => void;
   onOpenConnect: () => void;
   onOpenProjectorSetup: () => void;
+  onOpenAdmin: () => void;
   onEnterPresent: () => void;
 }
 
@@ -52,6 +57,7 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   canRedo,
   showHandles,
   audioActive,
+  gesturesRunning,
   syncStatus,
   onUndo,
   onRedo,
@@ -62,9 +68,11 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   onToggleGrid,
   onToggleAudio,
   onTapBpm,
+  onChangeUiMode,
   onEnterLiveAlign,
   onOpenConnect,
   onOpenProjectorSetup,
+  onOpenAdmin,
   onEnterPresent,
 }) => {
   return (
@@ -75,15 +83,31 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
             <Square size={13} strokeWidth={2.5} style={{ transform: 'skew(-10deg, -4deg)' }} />
           </div>
           <span className="brand-title">MoGoMap</span>
-          <span className="brand-tag">MoGo 4 Laser</span>
+          <span className="brand-tag">2027 Studio</span>
         </div>
         <input
           type="text"
-          className="project-name-input"
+          className="project-name-input hide-mobile"
           value={projectName}
           aria-label="Project name"
           onChange={(e) => onProjectNameChange(e.target.value)}
         />
+        <div className="segmented-pill" role="group" aria-label="Workspace mode">
+          <button
+            type="button"
+            className={settings.uiMode === 'easy' ? 'active' : ''}
+            onClick={() => onChangeUiMode('easy')}
+          >
+            Easy
+          </button>
+          <button
+            type="button"
+            className={settings.uiMode === 'studio' ? 'active' : ''}
+            onClick={() => onChangeUiMode('studio')}
+          >
+            Studio
+          </button>
+        </div>
       </div>
 
       <div className="topbar-group hide-mobile">
@@ -127,6 +151,11 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
         >
           <Activity size={13} /> {settings.bpm}
         </button>
+        {gesturesRunning && (
+          <span className="tag" style={{ color: '#34d399', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+            <Hand size={11} /> Gestures
+          </span>
+        )}
         <button
           type="button"
           className={`btn btn-icon ${settings.freezeFrame ? 'btn-active-cyan' : 'btn-ghost'}`}
@@ -159,19 +188,29 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
         <button
           type="button"
           className="btn btn-icon"
+          onClick={onOpenAdmin}
+          title="Admin & Studio Settings (AI, Performance, MIDI, Multi-Projector)"
+          aria-label="Admin & Studio Settings"
+        >
+          <Settings size={15} />
+        </button>
+        <button
+          type="button"
+          className="btn btn-icon hide-mobile"
           onClick={onOpenProjectorSetup}
           title="XGIMI MoGo 4 Laser Tuning & Setup"
+          aria-label="Projector Setup"
         >
           <SlidersHorizontal size={15} />
         </button>
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm hide-mobile"
           onClick={onEnterLiveAlign}
           title="Live Dark Wall Alignment (Full black screen + draggable corners for HDMI)"
         >
           <Crosshair size={13} style={{ color: 'var(--accent)' }} />
-          <span className="hide-mobile">Align</span>
+          <span>Align</span>
         </button>
         <button
           type="button"
@@ -190,3 +229,4 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   );
 });
 TopBar.displayName = 'TopBar';
+

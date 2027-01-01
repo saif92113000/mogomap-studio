@@ -44,6 +44,20 @@ export async function loadMediaBlob(key: string): Promise<Blob | null> {
   }
 }
 
+export async function clearAllMediaBlobs(): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    /* noop */
+  }
+}
+
 /** Manages live HTMLImageElement / HTMLVideoElement instances mapped by source.id */
 export class MediaManager {
   private elements = new Map<string, HTMLImageElement | HTMLVideoElement>();

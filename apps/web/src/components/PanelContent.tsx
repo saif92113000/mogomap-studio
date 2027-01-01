@@ -1,20 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import {
+  COMMUNITY_PRESETS,
   DEFAULT_CUSTOM_GLSL,
   extractYouTubeVideoId,
+  generateLocalShaderFromPrompt,
   isSafeMediaUrl,
   MAPPING_TEMPLATES,
+  parseObjMesh,
   SCENE_PALETTES,
   SHADER_LIBRARY,
   YOUTUBE_VJ_PRESETS,
   uid,
+  type AudioMetrics,
+  type AudioTarget,
   type BlendMode,
   type MappingTemplate,
+  type Model3DPreset,
+  type PlaylistItem,
   type Project,
   type ShaderDefinition,
   type Source,
   type Surface,
   type SurfaceFX,
+  type SurfaceGroup,
   type SurfaceType,
   type TestPatternType,
 } from '@mogomap/engine';
@@ -22,6 +30,7 @@ import {
   Activity,
   ArrowDown,
   ArrowUp,
+  Box,
   Brush,
   Camera,
   CheckCircle2,
@@ -32,14 +41,19 @@ import {
   Eye,
   EyeOff,
   FileJson,
+  FolderPlus,
+  Globe,
   Grid,
+  Headphones,
   Hexagon,
   Image as ImageIcon,
   Layers,
   Link2,
+  ListMusic,
   Lock,
   Minus,
   Monitor,
+  Music2,
   Palette,
   Pause,
   Pentagon,
@@ -65,6 +79,7 @@ import {
 import type { WebGL2Renderer } from '@mogomap/engine';
 import { saveMediaBlob } from '../utils/media';
 import type { MediaManager } from '../utils/media';
+import type { MidiAction, MidiBinding } from '../utils/midi';
 import type { DrawToolMode } from './StageCanvas';
 
 function surfaceIcon(type: SurfaceType) {
@@ -82,6 +97,14 @@ function surfaceIcon(type: SurfaceType) {
     case 'mask':
       return <Scissors size={13} />;
   }
+}
+
+export interface MidiUiState {
+  connected: boolean;
+  supported: boolean;
+  devices: string[];
+  learning: MidiAction | null;
+  bindings: MidiBinding[];
 }
 
 interface SharedProps {
@@ -103,8 +126,20 @@ interface SharedProps {
   onMatchCropToWall: (id: string) => void;
   onApplyPalette: (paletteId: string, applyAll: boolean) => void;
   onToggleSolo: (id: string) => void;
+  onAddGroup: (name?: string) => void;
+  onUpdateGroup: (id: string, patch: Partial<SurfaceGroup>) => void;
+  onDeleteGroup: (id: string) => void;
+  onAddPlaylistItem: (item: Omit<PlaylistItem, 'id'>) => void;
+  onRemovePlaylistItem: (id: string) => void;
+  onClearPlaylist: () => void;
   onTapBpm: () => void;
   onResyncBpm: () => void;
+  onStartSystemAudio: () => void;
+  audioMood: AudioMetrics['mood'];
+  midiState: MidiUiState;
+  onConnectMidi: () => void;
+  onStartMidiLearn: (action: MidiAction | null) => void;
+  onClearMidiBindings: () => void;
   onStartBlankCanvas: () => void;
   onStartLaserPaint: () => void;
   onAddSource: (src: Source, assignToSelected?: boolean) => void;
@@ -124,7 +159,7 @@ interface SharedProps {
   openYouTubeNonce?: number;
 }
 
-/* ==================== 1. SURFACES & FREESTYLE DRAWING ==================== */
+/* ==================== 1. SURFACES, GROUPS & FREESTYLE DRAWING ==================== */
 export const SurfacesView: React.FC<SharedProps> = ({
   project,
   selectedSurface,
@@ -138,10 +173,14 @@ export const SurfacesView: React.FC<SharedProps> = ({
   onDeleteSurface,
   onMoveSurfaceOrder,
   onToggleSolo,
+  onAddGroup,
+  onUpdateGroup,
+  onDeleteGroup,
   onUpdateSettings,
   onToast,
 }) => {
   const sorted = [...project.surfaces].sort((a, b) => b.zIndex - a.zIndex);
+  const [groupName, setGroupName] = useState('');
 
   const handleTracePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -195,6 +234,96 @@ export const SurfacesView: React.FC<SharedProps> = ({
         </div>
       </div>
 
+      {/* Layer Groups / Folders */}
+      <div className="section-card">
+        <div className="section-header">
+          <span>Layer Groups</span>
+          <span style={{ fontFamily: 'var(--font-mono)' }}>{project.groups.length}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 5 }}>
+          <input
+            type="text"
+            className="input"
+            placeholder="e.g. Left Wall, Ceiling..."
+            value={groupName}
+            onChange={(e) => setGroupName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                onAddGroup(groupName);
+                setGroupName('');
+                onToast('Layer group created');
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="btn btn-xs btn-active-cyan"
+            onClick={() => {
+              onAddGroup(groupName);
+              setGroupName('');
+              onToast('Layer group created');
+            }}
+          >
+            <FolderPlus size={12} /> Add
+          </button>
+        </div>
+        {project.groups.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {project.groups.map((grp) => (
+              <div
+                key={grp.id}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  padding: '6px 8px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${grp.color}44`,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: grp.color }} />
+                    {grp.name}
+                  </span>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ghost"
+                      style={{ width: 22, padding: 0 }}
+                      onClick={() => onUpdateGroup(grp.id, { visible: !grp.visible })}
+                      title="Toggle group visibility"
+                    >
+                      {grp.visible ? <Eye size={11} /> : <EyeOff size={11} style={{ opacity: 0.4 }} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ghost btn-danger-ghost"
+                      style={{ width: 22, padding: 0 }}
+                      onClick={() => onDeleteGroup(grp.id)}
+                      title="Delete group"
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  className="slider"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={grp.opacity}
+                  aria-label={`${grp.name} opacity`}
+                  onChange={(e) => onUpdateGroup(grp.id, { opacity: parseFloat(e.target.value) })}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="section-card">
         <div className="section-header">
           <span>Layers (Top → Bottom)</span>
@@ -216,6 +345,7 @@ export const SurfacesView: React.FC<SharedProps> = ({
           )}
           {sorted.map((s) => {
             const src = project.sources.find((x) => x.id === s.sourceId);
+            const grp = s.groupId ? project.groups.find((g) => g.id === s.groupId) : null;
             const sel = selectedSurface?.id === s.id;
             const isSolo = project.settings.soloSurfaceId === s.id;
             return (
@@ -224,7 +354,14 @@ export const SurfacesView: React.FC<SharedProps> = ({
                   {surfaceIcon(s.type)}
                 </div>
                 <div className="list-item-info">
-                  <div className="list-item-title">{s.name}</div>
+                  <div className="list-item-title" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</span>
+                    {grp && (
+                      <span className="group-chip" style={{ borderColor: `${grp.color}88`, color: grp.color }}>
+                        {grp.name}
+                      </span>
+                    )}
+                  </div>
                   <div className="list-item-meta">
                     {s.type === 'mask' ? (s.maskInverted ? 'INVERT MASK' : 'HOLE MASK') : src ? src.name : 'No source'}
                   </div>
@@ -462,7 +599,37 @@ export const SourcesView: React.FC<SharedProps> = ({
     else onToast(res.error || 'Screen capture cancelled');
   };
 
-  const addSpecial = (type: 'countdown' | 'text' | 'color' | 'test-pattern') => {
+  const handleObjUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const baseName = file.name.replace(/\.obj$/i, '') || 'LiDAR Mesh';
+    const mesh = parseObjMesh(text);
+    if (!mesh) {
+      onToast('Could not parse .obj mesh (must be <= 2MB with valid v/f geometry)');
+      e.target.value = '';
+      return;
+    }
+    onAddSource(
+      {
+        id: uid('src'),
+        name: `3D · ${baseName}`,
+        type: 'model3d',
+        model3dPreset: 'custom',
+        model3dData: mesh,
+        model3dWireframe: true,
+        model3dAutoRotate: true,
+        model3dYaw: 0.4,
+        model3dPitch: 0.25,
+        model3dZoom: 1,
+      },
+      true,
+    );
+    onToast(`Imported 3D mesh "${baseName}" (${mesh.vertices.length} verts, ${mesh.faces.length} faces)!`);
+    e.target.value = '';
+  };
+
+  const addSpecial = (type: 'countdown' | 'text' | 'color' | 'test-pattern' | 'model3d') => {
     if (type === 'countdown') {
       onAddSource({
         id: uid('src'),
@@ -498,6 +665,19 @@ export const SourcesView: React.FC<SharedProps> = ({
         colorB: '#0ea5e9',
         gradientAngle: 135,
       });
+    } else if (type === 'model3d') {
+      onAddSource({
+        id: uid('src'),
+        name: '3D Crystal Sculpture',
+        type: 'model3d',
+        model3dPreset: 'crystal',
+        model3dWireframe: true,
+        model3dAutoRotate: true,
+        model3dYaw: 0.4,
+        model3dPitch: 0.3,
+        model3dZoom: 1,
+      });
+      onToast('3D Sculpture mapped — customize shape or import .obj LiDAR scan in Warp!');
     } else {
       onAddSource({
         id: uid('src'),
@@ -517,7 +697,7 @@ export const SourcesView: React.FC<SharedProps> = ({
     <>
       <div className="section-card">
         <div className="section-header">
-          <span>Add Media, YouTube &amp; Live</span>
+          <span>Add Media, YouTube, 3D &amp; Live</span>
         </div>
         <div className="add-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
           <label className="add-tile" style={{ cursor: 'pointer' }}>
@@ -550,25 +730,32 @@ export const SourcesView: React.FC<SharedProps> = ({
           >
             <Link2 size={14} /> URL
           </button>
+          <button type="button" className="add-tile" onClick={() => addSpecial('model3d')}>
+            <Box size={14} style={{ color: 'var(--accent-cyan)' }} /> 3D Mesh
+          </button>
+          <label className="add-tile" style={{ cursor: 'pointer' }} title="Import LiDAR .obj scan from Scaniverse or Polycam">
+            <Upload size={14} style={{ color: '#a78bfa' }} /> .OBJ
+            <input type="file" accept=".obj" hidden onChange={(e) => void handleObjUpload(e)} />
+          </label>
           <button type="button" className="add-tile" onClick={() => addSpecial('countdown')}>
             <Clock size={14} style={{ color: 'var(--accent-gold)' }} /> NYE
           </button>
           <button type="button" className="add-tile" onClick={() => addSpecial('text')}>
             <Type size={14} /> Text
           </button>
-          <button type="button" className="add-tile" onClick={() => void handleCameraInput()}>
-            <Camera size={14} /> Cam
-          </button>
-          <button type="button" className="add-tile" onClick={() => void handleScreenCapture()}>
-            <Monitor size={14} /> Tab
-          </button>
         </div>
-        <div style={{ display: 'flex', gap: 5 }}>
-          <button type="button" className="btn btn-xs" style={{ flex: 1 }} onClick={() => addSpecial('color')}>
-            <Palette size={11} /> Color / Grad
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+          <button type="button" className="btn btn-xs" onClick={() => void handleCameraInput()}>
+            <Camera size={11} /> Cam
           </button>
-          <button type="button" className="btn btn-xs" style={{ flex: 1 }} onClick={() => addSpecial('test-pattern')}>
-            <Grid size={11} /> Test Grid
+          <button type="button" className="btn btn-xs" onClick={() => void handleScreenCapture()}>
+            <Monitor size={11} /> Tab
+          </button>
+          <button type="button" className="btn btn-xs" onClick={() => addSpecial('color')}>
+            <Palette size={11} /> Color
+          </button>
+          <button type="button" className="btn btn-xs" onClick={() => addSpecial('test-pattern')}>
+            <Grid size={11} /> Grid
           </button>
         </div>
 
@@ -663,6 +850,8 @@ export const SourcesView: React.FC<SharedProps> = ({
                     <Clock size={12} style={{ color: 'var(--accent-gold)' }} />
                   ) : src.type === 'youtube' ? (
                     <Youtube size={12} style={{ color: '#ff4d4d' }} />
+                  ) : src.type === 'model3d' ? (
+                    <Box size={12} style={{ color: 'var(--accent-cyan)' }} />
                   ) : src.type === 'text' ? (
                     <Type size={12} />
                   ) : src.type === 'video' ? (
@@ -776,14 +965,17 @@ export const SourcesView: React.FC<SharedProps> = ({
   );
 };
 
-/* ==================== 3. TEMPLATES LIBRARY (21 TEMPLATES) ==================== */
+/* ==================== 3. TEMPLATES LIBRARY & COMMUNITY PRESET HUB ==================== */
 export const TemplatesView: React.FC<SharedProps> = ({
   onLoadTemplate,
+  onApplyPalette,
+  onAddSource,
   onExportJson,
   onImportJson,
   onToast,
 }) => {
   const [keepGeo, setKeepGeo] = useState(false);
+  const [subTab, setSubTab] = useState<'stages' | 'community'>('stages');
   const [catFilter, setCatFilter] = useState<'All' | MappingTemplate['category']>('All');
 
   const filteredTemplates =
@@ -795,31 +987,42 @@ export const TemplatesView: React.FC<SharedProps> = ({
     <>
       <div className="section-card">
         <div className="section-header">
-          <span>21 Ready-Made Stages</span>
-          <span style={{ color: 'var(--accent-gold)', fontFamily: 'var(--font-mono)' }}>
-            {filteredTemplates.length}/{MAPPING_TEMPLATES.length}
-          </span>
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          {(['All', 'Event', 'Home', 'Architectural', 'Creative', 'Calibration'] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`btn btn-xs ${catFilter === cat ? 'btn-active' : 'btn-ghost'}`}
-              onClick={() => setCatFilter(cat)}
-            >
-              {cat}
+          <span>Stages &amp; Community Hub</span>
+          <div className="segmented-pill">
+            <button type="button" className={subTab === 'stages' ? 'active' : ''} onClick={() => setSubTab('stages')}>
+              21 Stages
             </button>
-          ))}
+            <button type="button" className={subTab === 'community' ? 'active' : ''} onClick={() => setSubTab('community')}>
+              <Globe size={10} /> Hub
+            </button>
+          </div>
         </div>
-        <div className="toggle-row" style={{ paddingTop: 4, borderTop: '1px solid var(--border-subtle)' }}>
-          <span>Keep my current warp shapes</span>
-          <button
-            type="button"
-            className={`toggle-switch ${keepGeo ? 'on' : ''}`}
-            onClick={() => setKeepGeo((v) => !v)}
-          />
-        </div>
+
+        {subTab === 'stages' && (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {(['All', 'Event', 'Home', 'Architectural', 'Creative', 'Calibration'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`btn btn-xs ${catFilter === cat ? 'btn-active' : 'btn-ghost'}`}
+                  onClick={() => setCatFilter(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="toggle-row" style={{ paddingTop: 4, borderTop: '1px solid var(--border-subtle)' }}>
+              <span>Keep my current warp shapes</span>
+              <button
+                type="button"
+                className={`toggle-switch ${keepGeo ? 'on' : ''}`}
+                onClick={() => setKeepGeo((v) => !v)}
+              />
+            </div>
+          </>
+        )}
+
         <div style={{ display: 'flex', gap: 6 }}>
           <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={onExportJson}>
             <FileJson size={13} /> Save .mogomap
@@ -840,46 +1043,93 @@ export const TemplatesView: React.FC<SharedProps> = ({
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {filteredTemplates.map((tpl) => (
-          <button
-            key={tpl.id}
-            type="button"
-            className="template-card"
-            onClick={() => {
-              onLoadTemplate(tpl.id, keepGeo);
-              onToast(`Loaded: ${tpl.name}`);
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <span className="template-title">{tpl.name}</span>
-              <span className="tag">{tpl.category}</span>
-            </div>
-            <div className="template-desc">{tpl.description}</div>
-            <div className="tag-row">
-              {tpl.tags.map((t) => (
-                <span key={t} className={`tag ${tpl.id === 'nye-2027' || t === 'YouTube' ? 'tag-nye' : ''}`}>
-                  {t}
-                </span>
-              ))}
-            </div>
-          </button>
-        ))}
-      </div>
+      {subTab === 'stages' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {filteredTemplates.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              className="template-card"
+              onClick={() => {
+                onLoadTemplate(tpl.id, keepGeo);
+                onToast(`Loaded: ${tpl.name}`);
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <span className="template-title">{tpl.name}</span>
+                <span className="tag">{tpl.category}</span>
+              </div>
+              <div className="template-desc">{tpl.description}</div>
+              <div className="tag-row">
+                {tpl.tags.map((t) => (
+                  <span key={t} className={`tag ${tpl.id === 'nye-2027' || t === 'YouTube' ? 'tag-nye' : ''}`}>
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', padding: '0 2px' }}>
+            Free open-source Community Packs (GitHub-hosted, works offline!). Export your `.mogomap.json` and open a PR to share yours!
+          </div>
+          {COMMUNITY_PRESETS.map((cp) => (
+            <button
+              key={cp.id}
+              type="button"
+              className="template-card"
+              onClick={() => {
+                if (cp.templateId) onLoadTemplate(cp.templateId, false);
+                onApplyPalette(cp.paletteId, true);
+                if (cp.shaderPrompt) {
+                  const ai = generateLocalShaderFromPrompt(cp.shaderPrompt);
+                  onAddSource(
+                    {
+                      id: uid('src'),
+                      name: ai.name,
+                      type: 'shader',
+                      shaderId: 'aurora',
+                      customGlsl: ai.glsl,
+                    },
+                    true,
+                  );
+                }
+                onToast(`Installed Community Pack: ${cp.title}`);
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <span className="template-title">{cp.title}</span>
+                <span className="tag tag-nye">★ {cp.likes}</span>
+              </div>
+              <div className="template-desc">{cp.description}</div>
+              <div className="tag-row">
+                <span className="tag">{cp.author}</span>
+                <span className="tag">{cp.category}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
     </>
   );
 };
 
-/* ==================== 4. LIVE CUES / SHOW DECK ==================== */
+/* ==================== 4. LIVE CUES & SHOW PLAYLISTS ==================== */
 export const CuesView: React.FC<SharedProps> = ({
   project,
   onSaveCue,
   onDeleteCue,
   onTriggerCue,
+  onAddPlaylistItem,
+  onRemovePlaylistItem,
+  onClearPlaylist,
   onUpdateSettings,
   onToast,
 }) => {
   const [newName, setNewName] = useState('');
+  const [playlistSec, setPlaylistSec] = useState(20);
 
   return (
     <>
@@ -964,6 +1214,19 @@ export const CuesView: React.FC<SharedProps> = ({
               </div>
               <button
                 type="button"
+                className="btn btn-xs btn-ghost"
+                style={{ width: 24, padding: 0 }}
+                title="Add cue to Show Playlist"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddPlaylistItem({ name: cue.name, kind: 'cue', targetId: cue.id, durationSec: playlistSec });
+                  onToast(`Added "${cue.name}" (${playlistSec}s) to Playlist`);
+                }}
+              >
+                <ListMusic size={12} style={{ color: 'var(--accent-cyan)' }} />
+              </button>
+              <button
+                type="button"
                 className="btn btn-xs btn-ghost btn-danger-ghost"
                 style={{ width: 24, padding: 0 }}
                 onClick={(e) => {
@@ -976,6 +1239,75 @@ export const CuesView: React.FC<SharedProps> = ({
             </div>
           );
         })}
+      </div>
+
+      {/* Show Playlist Runner */}
+      <div className="section-card">
+        <div className="section-header">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <ListMusic size={12} style={{ color: 'var(--accent-cyan)' }} /> Show Playlist
+          </span>
+          <span style={{ fontFamily: 'var(--font-mono)' }}>{project.playlist.length} items</span>
+        </div>
+        <div className="field-row">
+          <span className="field-label">Dwell Per Step</span>
+          <span className="field-value">{playlistSec}s</span>
+        </div>
+        <input
+          type="range"
+          className="slider"
+          min={5}
+          max={120}
+          step={5}
+          value={playlistSec}
+          onChange={(e) => setPlaylistSec(parseInt(e.target.value, 10))}
+        />
+        <div style={{ display: 'flex', gap: 5 }}>
+          <button
+            type="button"
+            className={`btn btn-xs ${project.settings.playlistActive ? 'btn-active' : 'btn-primary'}`}
+            style={{ flex: 1 }}
+            disabled={project.playlist.length === 0}
+            onClick={() => {
+              const next = !project.settings.playlistActive;
+              onUpdateSettings({ playlistActive: next });
+              onToast(next ? 'Show Playlist running!' : 'Show Playlist paused');
+            }}
+          >
+            {project.settings.playlistActive ? <Pause size={11} /> : <Play size={11} />}
+            {project.settings.playlistActive ? 'Stop Playlist' : 'Run Playlist'}
+          </button>
+          {project.playlist.length > 0 && (
+            <button type="button" className="btn btn-xs btn-danger-ghost" onClick={onClearPlaylist}>
+              Clear
+            </button>
+          )}
+        </div>
+        {project.playlist.length === 0 ? (
+          <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+            Tap the <ListMusic size={10} style={{ display: 'inline' }} /> icon on any Cue above to queue an unattended show sequence!
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {project.playlist.map((item, idx) => (
+              <div key={item.id} className="list-item" style={{ padding: '5px 7px' }}>
+                <span className="tag" style={{ fontFamily: 'var(--font-mono)' }}>#{idx + 1}</span>
+                <div className="list-item-info">
+                  <div className="list-item-title">{item.name}</div>
+                  <div className="list-item-meta">{item.durationSec}s dwell</div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-ghost btn-danger-ghost"
+                  style={{ width: 22, padding: 0 }}
+                  onClick={() => onRemovePlaylistItem(item.id)}
+                >
+                  <Trash2 size={11} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );
@@ -1036,6 +1368,24 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
           <span className="field-label">Type</span>
           <span className="tag" style={{ textTransform: 'uppercase' }}>{selectedSurface.type}</span>
         </div>
+
+        {project.groups.length > 0 && (
+          <div className="field">
+            <span className="field-label">Layer Group</span>
+            <select
+              className="select"
+              value={selectedSurface.groupId ?? ''}
+              onChange={(e) => onUpdateSurface(selectedSurface.id, { groupId: e.target.value || null }, true)}
+            >
+              <option value="">— Ungrouped —</option>
+              {project.groups.map((grp) => (
+                <option key={grp.id} value={grp.id}>
+                  {grp.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {selectedSurface.type !== 'mask' && (
           <div className="field">
@@ -1114,21 +1464,38 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
         </div>
       )}
 
-      {/* Polygon / Mask Vertex Sculpting */}
+      {/* Polygon / Mask Vertex Sculpting + Cubic Bezier Tension */}
       {(selectedSurface.type === 'polygon' || selectedSurface.type === 'mask') && (
         <div className="section-card">
           <div className="section-header">
-            <span>Polygon Vertices</span>
+            <span>Polygon &amp; Bezier Vertices</span>
             <span style={{ fontFamily: 'var(--font-mono)' }}>{selectedSurface.points.length} pts</span>
           </div>
           <div className="toggle-row">
-            <span>Smooth Organic Curves</span>
+            <span>Smooth Cubic Bezier Curves</span>
             <button
               type="button"
               className={`toggle-switch ${selectedSurface.smoothPolygon ? 'on' : ''}`}
               onClick={() => onUpdateSurface(selectedSurface.id, { smoothPolygon: !selectedSurface.smoothPolygon }, true)}
             />
           </div>
+          {selectedSurface.smoothPolygon && (
+            <div className="field">
+              <div className="field-row">
+                <span className="field-label">Bezier Curve Tension</span>
+                <span className="field-value">{Math.round((selectedSurface.bezierTension ?? 0.28) * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                className="slider"
+                min={0.05}
+                max={0.6}
+                step={0.01}
+                value={selectedSurface.bezierTension ?? 0.28}
+                onChange={(e) => onUpdateSurface(selectedSurface.id, { bezierTension: parseFloat(e.target.value) })}
+              />
+            </div>
+          )}
           <div style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
             Tip: Tap any cyan midpoint dot on the canvas to split an edge!
           </div>
@@ -1451,6 +1818,113 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
         </div>
       )}
 
+      {/* Special Source Inspector: 3D Sculpture & LiDAR .obj Mesh */}
+      {assignedSrc?.type === 'model3d' && (
+        <div className="section-card" style={{ borderColor: 'rgba(56, 189, 248, 0.35)' }}>
+          <div className="section-header">
+            <span style={{ color: 'var(--accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Box size={11} /> 3D Surface &amp; LiDAR Mesh
+            </span>
+            <span className="tag">{assignedSrc.model3dData ? 'Custom .OBJ' : (assignedSrc.model3dPreset ?? 'crystal')}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+            {(['crystal', 'cube', 'pyramid', 'torus'] as Model3DPreset[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`btn btn-xs ${!assignedSrc.model3dData && (assignedSrc.model3dPreset ?? 'crystal') === p ? 'btn-active-cyan' : ''}`}
+                style={{ textTransform: 'capitalize' }}
+                onClick={() => onUpdateSource(assignedSrc.id, { model3dPreset: p, model3dData: undefined, name: `3D ${p[0].toUpperCase()}${p.slice(1)}` })}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <label className="btn btn-xs" style={{ cursor: 'pointer' }}>
+            <Upload size={11} /> Replace with iPhone LiDAR .OBJ Scan
+            <input
+              type="file"
+              accept=".obj"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const baseName = f.name.replace(/\.obj$/i, '') || 'LiDAR Mesh';
+                const mesh = parseObjMesh(await f.text());
+                if (!mesh) {
+                  onToast('Invalid .obj file (max 2MB)');
+                } else {
+                  onUpdateSource(assignedSrc.id, { model3dPreset: 'custom', model3dData: mesh, name: `3D · ${baseName}` });
+                  onToast(`Loaded ${baseName} (${mesh.faces.length} faces)`);
+                }
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <div className="toggle-row">
+            <span>Laser Wireframe Edges</span>
+            <button
+              type="button"
+              className={`toggle-switch ${assignedSrc.model3dWireframe !== false ? 'on' : ''}`}
+              onClick={() => onUpdateSource(assignedSrc.id, { model3dWireframe: assignedSrc.model3dWireframe === false })}
+            />
+          </div>
+          <div className="toggle-row">
+            <span>Auto-Rotate 3D Sculpture</span>
+            <button
+              type="button"
+              className={`toggle-switch ${assignedSrc.model3dAutoRotate !== false ? 'on' : ''}`}
+              onClick={() => onUpdateSource(assignedSrc.id, { model3dAutoRotate: assignedSrc.model3dAutoRotate === false })}
+            />
+          </div>
+          <div className="field">
+            <div className="field-row">
+              <span className="field-label">Yaw / Spin</span>
+              <span className="field-value">{(assignedSrc.model3dYaw ?? 0.4).toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              className="slider"
+              min={-3.14}
+              max={3.14}
+              step={0.05}
+              value={assignedSrc.model3dYaw ?? 0.4}
+              onChange={(e) => onUpdateSource(assignedSrc.id, { model3dYaw: parseFloat(e.target.value) })}
+            />
+          </div>
+          <div className="field">
+            <div className="field-row">
+              <span className="field-label">Pitch / Tilt</span>
+              <span className="field-value">{(assignedSrc.model3dPitch ?? 0.3).toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              className="slider"
+              min={-1.4}
+              max={1.4}
+              step={0.05}
+              value={assignedSrc.model3dPitch ?? 0.3}
+              onChange={(e) => onUpdateSource(assignedSrc.id, { model3dPitch: parseFloat(e.target.value) })}
+            />
+          </div>
+          <div className="field">
+            <div className="field-row">
+              <span className="field-label">3D Scale / Zoom</span>
+              <span className="field-value">{(assignedSrc.model3dZoom ?? 1).toFixed(2)}×</span>
+            </div>
+            <input
+              type="range"
+              className="slider"
+              min={0.35}
+              max={2.4}
+              step={0.05}
+              value={assignedSrc.model3dZoom ?? 1}
+              onChange={(e) => onUpdateSource(assignedSrc.id, { model3dZoom: parseFloat(e.target.value) })}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Test Pattern selector */}
       {assignedSrc?.type === 'test-pattern' && (
         <div className="section-card">
@@ -1463,6 +1937,7 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
             onChange={(e) => onUpdateSource(assignedSrc.id, { testPattern: e.target.value as TestPatternType })}
           >
             <option value="mogo4-focus">MoGo 4 Laser Focus Target</option>
+            <option value="calibration-markers">4-Corner Spatial Calibration Markers</option>
             <option value="alignment-grid">Alignment Grid</option>
             <option value="crosshair">Crosshair</option>
             <option value="checkerboard">Checkerboard</option>
@@ -1475,7 +1950,7 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
   );
 };
 
-/* ==================== 6. INSPECTOR: FX, LASER BORDER, PALETTES & BPM ==================== */
+/* ==================== 6. INSPECTOR: FX, LASER BORDER, MUSIC, MIDI & PALETTES ==================== */
 export const InspectorFxView: React.FC<SharedProps> = ({
   project,
   selectedSurface,
@@ -1485,6 +1960,12 @@ export const InspectorFxView: React.FC<SharedProps> = ({
   onApplyPalette,
   onTapBpm,
   onResyncBpm,
+  onStartSystemAudio,
+  audioMood,
+  midiState,
+  onConnectMidi,
+  onStartMidiLearn,
+  onClearMidiBindings,
   onToast,
 }) => {
   const [paletteAll, setPaletteAll] = useState(true);
@@ -1678,10 +2159,11 @@ export const InspectorFxView: React.FC<SharedProps> = ({
         </div>
       </div>
 
-      {/* Material Colors, Motion & Beat Sync */}
+      {/* Material Colors, Motion & Pro Music Sync */}
       <div className="section-card">
         <div className="section-header">
-          <span>Material Colors &amp; Motion</span>
+          <span>Colors, Motion &amp; Music Sync</span>
+          {audioMood && <span className={`mood-pill mood-${audioMood}`}>{audioMood}</span>}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <label className="color-input-wrap">
@@ -1715,6 +2197,23 @@ export const InspectorFxView: React.FC<SharedProps> = ({
             onClick={() => onUpdateSurfaceFx(selectedSurface.id, { audioReactive: !fx.audioReactive })}
           />
         </div>
+        {fx.audioReactive && (
+          <div className="field-row">
+            <span className="field-label">Audio Modulates</span>
+            <select
+              className="select"
+              style={{ width: 132 }}
+              value={fx.audioTarget ?? 'all'}
+              onChange={(e) => onUpdateSurfaceFx(selectedSurface.id, { audioTarget: e.target.value as AudioTarget })}
+            >
+              <option value="all">Full Shader + Pulse</option>
+              <option value="brightness">Brightness Pump</option>
+              <option value="border">Laser Trim Pulse</option>
+              <option value="scale">Zoom / Scale Bounce</option>
+              <option value="hue">Hue Color Shift</option>
+            </select>
+          </div>
+        )}
         <div className="toggle-row">
           <span>Tap-BPM Clock (No Mic Needed)</span>
           <button
@@ -1731,7 +2230,60 @@ export const InspectorFxView: React.FC<SharedProps> = ({
             Beat 1
           </button>
         </div>
+        <button type="button" className="btn btn-xs btn-active-cyan" onClick={onStartSystemAudio}>
+          <Headphones size={12} /> Capture PC / Tab System Audio (Win 11)
+        </button>
       </div>
+
+      {/* WebMIDI Hardware Controller & MIDI Learn */}
+      {project.settings.midiEnabled && (
+        <div className="section-card">
+          <div className="section-header">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <Music2 size={11} style={{ color: 'var(--accent-gold)' }} /> WebMIDI Controller
+            </span>
+            <span className="tag">{midiState.devices.length} dev</span>
+          </div>
+          <div style={{ display: 'flex', gap: 5 }}>
+            <button type="button" className="btn btn-xs btn-primary" style={{ flex: 1 }} onClick={onConnectMidi}>
+              {midiState.connected ? 'Rescan MIDI' : 'Connect MIDI Controller'}
+            </button>
+            {midiState.bindings.length > 0 && (
+              <button type="button" className="btn btn-xs btn-danger-ghost" onClick={onClearMidiBindings}>
+                Reset
+              </button>
+            )}
+          </div>
+          {midiState.devices.length > 0 && (
+            <div style={{ fontSize: 10.5, color: '#34d399' }}>Connected: {midiState.devices.join(', ')}</div>
+          )}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+            {(
+              [
+                ['blackout', 'Blackout'],
+                ['flash', 'Flash'],
+                ['nextCue', 'Next Cue'],
+                ['brightness', 'Brightness'],
+                ['cue0', 'Cue #1'],
+                ['cue1', 'Cue #2'],
+              ] as [MidiAction, string][]
+            ).map(([act, label]) => {
+              const bound = midiState.bindings.find((b) => b.action === act);
+              const isLearning = midiState.learning === act;
+              return (
+                <button
+                  key={act}
+                  type="button"
+                  className={`btn btn-xs ${isLearning ? 'btn-active' : bound ? 'btn-active-cyan' : ''}`}
+                  onClick={() => onStartMidiLearn(isLearning ? null : act)}
+                >
+                  {isLearning ? 'Press Key...' : bound ? `${label} (#${bound.data1})` : `Learn ${label}`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Color Grade */}
       <div className="section-card">

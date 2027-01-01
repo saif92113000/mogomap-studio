@@ -5,4 +5,8 @@ export * from './defaults.js';
 export * from './templates.js';
 export * from './audio.js';
 export * from './canvasSources.js';
+export * from './mesh3d.js';
+export * from './aiStudio.js';
+export * from './vision.js';
+export * from './community.js';
 export * from './renderer.js';

@@ -85,6 +85,18 @@ export const YOUTUBE_VJ_PRESETS: YouTubePreset[] = [
   { id: 'X1gDqQTafqY', name: '2027 Global Fireworks', tag: '2027' },
 ];
 
+export function isSafeLocalOllamaUrl(url: unknown): boolean {
+  if (typeof url !== 'string' || url.length === 0 || url.length > 200) return false;
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  } catch {
+    return false;
+  }
+}
+
 export function createDefaultFX(overrides?: Partial<SurfaceFX>): SurfaceFX {
   return {
     opacity: 1,
@@ -99,6 +111,7 @@ export function createDefaultFX(overrides?: Partial<SurfaceFX>): SurfaceFX {
     colorB: '#22d3ee',
     audioReactive: false,
     audioAmount: 1,
+    audioTarget: 'all',
     feather: {
       top: 0,
       right: 0,
@@ -148,6 +161,19 @@ export function createDefaultSettings(overrides?: Partial<ProjectSettings>): Pro
     autoAdvanceCues: false,
     autoAdvanceSec: 12,
     activeCueId: null,
+    uiMode: 'studio',
+    aiEnabled: true,
+    spatialCalibrationEnabled: true,
+    autoVjEnabled: false,
+    midiEnabled: true,
+    gesturesEnabled: false,
+    performanceProfile: 'balanced',
+    ollamaEnabled: false,
+    ollamaUrl: 'http://127.0.0.1:11434',
+    ollamaModel: 'qwen2.5-coder:3b',
+    outputSlice: 'full',
+    outputEdgeBlend: 0.14,
+    playlistActive: false,
     ...overrides,
   };
 }
@@ -256,6 +282,7 @@ const VALID_SOURCE_TYPES = new Set([
   'video',
   'youtube',
   'doodle',
+  'model3d',
   'camera',
   'screen',
   'color',
@@ -263,6 +290,10 @@ const VALID_SOURCE_TYPES = new Set([
   'countdown',
   'text',
 ]);
+const VALID_AUDIO_TARGETS = new Set(['all', 'brightness', 'border', 'scale', 'hue']);
+const VALID_MODEL3D_PRESETS = new Set(['cube', 'crystal', 'pyramid', 'torus', 'custom']);
+const VALID_PERF_PROFILES = new Set(['eco', 'balanced', 'ultra']);
+const VALID_OUTPUT_SLICES = new Set(['full', 'left', 'right']);
 
 const YT_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 
@@ -355,6 +386,7 @@ export function serializeProjectToJson(project: Project): string {
 const VALID_TEST_PATTERNS = new Set([
   'alignment-grid',
   'mogo4-focus',
+  'calibration-markers',
   'checkerboard',
   'color-bars',
   'white-field',
@@ -402,7 +434,44 @@ export function parseProjectJson(json: string): Project | null {
       autoAdvanceCues: Boolean(rawSettings.autoAdvanceCues),
       autoAdvanceSec: Math.round(finiteNum(rawSettings.autoAdvanceSec, 12, 3, 300)),
       activeCueId: typeof rawSettings.activeCueId === 'string' ? safeStr(rawSettings.activeCueId, '', 80) : null,
+      uiMode: rawSettings.uiMode === 'easy' ? 'easy' : 'studio',
+      aiEnabled: rawSettings.aiEnabled !== false,
+      spatialCalibrationEnabled: rawSettings.spatialCalibrationEnabled !== false,
+      autoVjEnabled: Boolean(rawSettings.autoVjEnabled),
+      midiEnabled: rawSettings.midiEnabled !== false,
+      gesturesEnabled: Boolean(rawSettings.gesturesEnabled),
+      performanceProfile:
+        typeof rawSettings.performanceProfile === 'string' && VALID_PERF_PROFILES.has(rawSettings.performanceProfile)
+          ? rawSettings.performanceProfile
+          : 'balanced',
+      ollamaEnabled: Boolean(rawSettings.ollamaEnabled),
+      ollamaUrl: isSafeLocalOllamaUrl(rawSettings.ollamaUrl)
+        ? String(rawSettings.ollamaUrl).trim()
+        : 'http://127.0.0.1:11434',
+      ollamaModel: safeStr(rawSettings.ollamaModel, 'qwen2.5-coder:3b', 80),
+      outputSlice:
+        typeof rawSettings.outputSlice === 'string' && VALID_OUTPUT_SLICES.has(rawSettings.outputSlice)
+          ? rawSettings.outputSlice
+          : 'full',
+      outputEdgeBlend: finiteNum(rawSettings.outputEdgeBlend, 0.14, 0, 0.35),
+      playlistActive: Boolean(rawSettings.playlistActive),
     });
+
+    const groups: Project['groups'] = Array.isArray(parsed.groups)
+      ? parsed.groups.slice(0, 60).reduce<Project['groups']>((acc, g) => {
+          if (!g || typeof g !== 'object') return acc;
+          acc.push({
+            id: safeStr(g.id, uid('grp'), 80),
+            name: safeStr(g.name, 'Group', 100),
+            visible: g.visible !== false,
+            locked: Boolean(g.locked),
+            opacity: finiteNum(g.opacity, 1, 0, 1),
+            color: safeHex(g.color, '#22d3ee'),
+            collapsed: Boolean(g.collapsed),
+          });
+          return acc;
+        }, [])
+      : [];
 
     const sources: Source[] = parsed.sources.slice(0, MAX_ITEMS).reduce<Source[]>((acc, item) => {
       if (!item || typeof item !== 'object') return acc;
@@ -457,6 +526,35 @@ export function parseProjectJson(json: string): Project | null {
                 : [],
             }))
           : undefined,
+        model3dPreset:
+          typeof item.model3dPreset === 'string' && VALID_MODEL3D_PRESETS.has(item.model3dPreset)
+            ? item.model3dPreset
+            : undefined,
+        model3dWireframe: Boolean(item.model3dWireframe),
+        model3dAutoRotate: item.model3dAutoRotate !== false,
+        model3dYaw: finiteNum(item.model3dYaw, 24, -360, 360),
+        model3dPitch: finiteNum(item.model3dPitch, 18, -180, 180),
+        model3dZoom: finiteNum(item.model3dZoom, 1, 0.3, 3),
+        model3dData:
+          item.model3dData &&
+          Array.isArray(item.model3dData.vertices) &&
+          Array.isArray(item.model3dData.faces)
+            ? {
+                vertices: item.model3dData.vertices
+                  .slice(0, 12_000)
+                  .map((v) => [
+                    finiteNum(v?.[0], 0, -10, 10),
+                    finiteNum(v?.[1], 0, -10, 10),
+                    finiteNum(v?.[2], 0, -10, 10),
+                  ] as [number, number, number]),
+                faces: item.model3dData.faces
+                  .slice(0, 12_000)
+                  .map((f) =>
+                    Array.isArray(f) ? f.slice(0, 4).map((idx) => Math.max(0, Math.round(finiteNum(idx, 0, 0, 11_999)))) : [],
+                  )
+                  .filter((f) => f.length >= 3),
+              }
+            : undefined,
       });
       return acc;
     }, []);
@@ -484,6 +582,7 @@ export function parseProjectJson(json: string): Project | null {
         visible: item.visible !== false,
         locked: Boolean(item.locked),
         zIndex: Math.round(finiteNum(item.zIndex, idx, -1000, 1000)),
+        groupId: typeof item.groupId === 'string' ? safeStr(item.groupId, '', 80) : null,
         blendMode: VALID_BLEND_MODES.has(item.blendMode) ? item.blendMode : 'normal',
         sourceId: typeof item.sourceId === 'string' ? safeStr(item.sourceId, '', 80) : null,
         points,
@@ -491,6 +590,7 @@ export function parseProjectJson(json: string): Project | null {
         meshRows: Math.round(finiteNum(item.meshRows, 4, 1, 16)),
         smoothMesh: item.smoothMesh !== false,
         smoothPolygon: Boolean(item.smoothPolygon),
+        bezierTension: finiteNum(item.bezierTension, 0.55, 0, 1.2),
         maskInverted: Boolean(item.maskInverted),
         maskFeather: finiteNum(item.maskFeather, 0.015, 0, 0.2),
         fx: createDefaultFX({
@@ -506,6 +606,10 @@ export function parseProjectJson(json: string): Project | null {
           colorB: safeHex(rawFx.colorB, '#22d3ee'),
           audioReactive: Boolean(rawFx.audioReactive),
           audioAmount: finiteNum(rawFx.audioAmount, 1, 0, 3),
+          audioTarget:
+            typeof rawFx.audioTarget === 'string' && VALID_AUDIO_TARGETS.has(rawFx.audioTarget)
+              ? rawFx.audioTarget
+              : 'all',
           feather: {
             top: finiteNum(rawFeather.top, 0, 0, 0.5),
             right: finiteNum(rawFeather.right, 0, 0, 0.5),
@@ -565,15 +669,32 @@ export function parseProjectJson(json: string): Project | null {
         }, [])
       : [];
 
+    const playlist: Project['playlist'] = Array.isArray(parsed.playlist)
+      ? parsed.playlist.slice(0, 100).reduce<Project['playlist']>((acc, pItem) => {
+          if (!pItem || typeof pItem !== 'object') return acc;
+          const kind = pItem.kind === 'template' || pItem.kind === 'shader' ? pItem.kind : 'cue';
+          acc.push({
+            id: safeStr(pItem.id, uid('pl'), 80),
+            name: safeStr(pItem.name, 'Step', 100),
+            kind,
+            targetId: safeStr(pItem.targetId, '', 80),
+            durationSec: Math.round(finiteNum(pItem.durationSec, 15, 3, 600)),
+          });
+          return acc;
+        }, [])
+      : [];
+
     return {
       version: 1,
       id: safeStr(parsed.id, uid('proj'), 80),
       name: safeStr(parsed.name, 'Imported Project', 120),
       updatedAt: Date.now(),
       settings,
+      groups,
       sources,
       surfaces,
       cues,
+      playlist,
     };
   } catch {
     return null;

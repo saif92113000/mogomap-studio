@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudioReactiveEngine,
   BpmClock,
+  MotionGestureDetector,
   parseProjectJson,
   serializeProjectToJson,
   WebGL2Renderer,
   type AudioMetrics,
+  type Point,
   type SurfaceType,
 } from '@mogomap/engine';
 import {
@@ -18,20 +20,25 @@ import {
   Move,
   Play,
   Plus,
+  Repeat,
   Sliders,
   Sparkles,
   Undo2,
+  Wand2,
   X,
   Youtube,
-  Repeat,
 } from 'lucide-react';
 import { useProjectStore } from './store/useProjectStore';
 import { SyncClient, type SyncStatus } from './store/sync';
 import { MediaManager } from './utils/media';
+import { MidiController, type MidiAction } from './utils/midi';
 import { TopBar } from './components/TopBar';
 import { StageCanvas, type DrawToolMode } from './components/StageCanvas';
 import { OutputStage } from './components/OutputStage';
 import { ConnectModal, ProjectorSetupModal } from './components/Modals';
+import { AdminSettingsModal } from './components/AdminSettingsModal';
+import { AiStudioPanel } from './components/AiStudioPanel';
+import { EasyModeView } from './components/EasyModeView';
 import {
   CuesView,
   InspectorFxView,
@@ -40,11 +47,12 @@ import {
   SourcesView,
   SurfacesView,
   TemplatesView,
+  type MidiUiState,
 } from './components/PanelContent';
 
-type LeftTab = 'surfaces' | 'sources' | 'templates' | 'cues';
+type LeftTab = 'surfaces' | 'sources' | 'templates' | 'cues' | 'ai';
 type RightTab = 'transform' | 'fx' | 'glsl';
-type MobileTab = 'none' | 'surfaces' | 'sources' | 'templates' | 'cues' | 'fx' | 'map';
+type MobileTab = 'none' | 'surfaces' | 'sources' | 'templates' | 'cues' | 'fx' | 'map' | 'ai';
 
 export const App: React.FC = () => {
   const isOutputRoute = useMemo(() => {
@@ -72,9 +80,11 @@ const StudioApp: React.FC = () => {
   const [showHandles, setShowHandles] = useState(true);
   const [liveAlignMode, setLiveAlignMode] = useState(false);
   const [presentMode, setPresentMode] = useState(false);
-  const [openModal, setOpenModal] = useState<'none' | 'connect' | 'projector'>('none');
+  const [openModal, setOpenModal] = useState<'none' | 'connect' | 'projector' | 'admin'>('none');
   const [toast, setToast] = useState<string | null>(null);
   const [audioActive, setAudioActive] = useState(false);
+  const [audioMood, setAudioMood] = useState<AudioMetrics['mood']>('chill');
+  const [gesturesRunning, setGesturesRunning] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
     wsConnected: false,
     wsUrl: null,
@@ -86,10 +96,33 @@ const StudioApp: React.FC = () => {
   const mediaManager = useMemo(() => new MediaManager(), []);
   const audioEngine = useMemo(() => new AudioReactiveEngine(), []);
   const bpmClock = useMemo(() => new BpmClock(), []);
-  const audioMetricsRef = useRef<AudioMetrics>({ bass: 0, mid: 0, high: 0, energy: 0, beat: 0 });
+  const midiCtrl = useMemo(() => new MidiController(), []);
+  const gestureDetector = useMemo(() => new MotionGestureDetector(), []);
+
+  const [midiState, setMidiState] = useState<MidiUiState>({
+    connected: false,
+    supported: midiCtrl.isSupported,
+    devices: [],
+    learning: null,
+    bindings: midiCtrl.getBindings(),
+  });
+
+  const audioMetricsRef = useRef<AudioMetrics>({
+    bass: 0,
+    mid: 0,
+    high: 0,
+    energy: 0,
+    beat: 0,
+    kick: 0,
+    snare: 0,
+    drop: 0,
+    mood: 'chill',
+  });
   const rendererRef = useRef<WebGL2Renderer | null>(null);
   const syncRef = useRef<SyncClient | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const lastDropSwitchRef = useRef(0);
+  const lastMoodUiRef = useRef(0);
   const projectRef = useRef(project);
   projectRef.current = project;
 
@@ -99,29 +132,146 @@ const StudioApp: React.FC = () => {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   };
 
+  // Automatically hide AI tab if Admin disables AI features
+  useEffect(() => {
+    if (!project.settings.aiEnabled) {
+      if (leftTab === 'ai') setLeftTab('surfaces');
+      if (mobileTab === 'ai') setMobileTab('none');
+    }
+  }, [project.settings.aiEnabled, leftTab, mobileTab]);
+
+  // Stop gestures if Admin disables gestures
+  useEffect(() => {
+    if (!project.settings.gesturesEnabled && gesturesRunning) {
+      setGesturesRunning(false);
+    }
+  }, [project.settings.gesturesEnabled, gesturesRunning]);
+
   // Sample Web Audio FFT or Tap-BPM Clock ONLY when active (zero wasted background rAF when idle!)
   useEffect(() => {
     if (!audioActive && !project.settings.bpmEnabled) {
-      audioMetricsRef.current = { bass: 0, mid: 0, high: 0, energy: 0, beat: 0 };
+      audioMetricsRef.current = { bass: 0, mid: 0, high: 0, energy: 0, beat: 0, mood: 'chill' };
+      setAudioMood('chill');
       return;
     }
     let raf = 0;
     const tick = (now: number) => {
-      const s = projectRef.current.settings;
+      const p = projectRef.current;
+      const s = p.settings;
+      let metrics: AudioMetrics;
       if (audioEngine.isRunning) {
-        audioMetricsRef.current = audioEngine.sample(s.audioGain);
+        metrics = audioEngine.sample(s.audioGain);
       } else if (s.bpmEnabled) {
-        audioMetricsRef.current = bpmClock.sample(s.bpm, now);
+        metrics = bpmClock.sample(s.bpm, now);
       } else {
-        audioMetricsRef.current = { bass: 0, mid: 0, high: 0, energy: 0, beat: 0 };
+        metrics = { bass: 0, mid: 0, high: 0, energy: 0, beat: 0, mood: 'chill' };
       }
+      audioMetricsRef.current = metrics;
+
+      // Throttle mood UI pill update to ~4Hz (zero 60fps React re-render overhead!)
+      if (now - lastMoodUiRef.current > 260) {
+        lastMoodUiRef.current = now;
+        if (metrics.mood) setAudioMood(metrics.mood);
+      }
+
+      // Auto-VJ Drop Director: switch to next cue on big bass drop when enabled
+      if (
+        s.autoVjEnabled &&
+        s.autoAdvanceCues &&
+        (metrics.drop ?? 0) > 0.65 &&
+        p.cues.length >= 2 &&
+        now - lastDropSwitchRef.current > 3500
+      ) {
+        lastDropSwitchRef.current = now;
+        const idx = p.cues.findIndex((c) => c.id === s.activeCueId);
+        const next = p.cues[(idx + 1) % p.cues.length];
+        if (next) store.triggerCue(next.id);
+      }
+
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [audioActive, project.settings.bpmEnabled, audioEngine, bpmClock]);
+  }, [audioActive, project.settings.bpmEnabled, audioEngine, bpmClock, store]);
 
-  // Dual-transport Sync hub (BroadcastChannel + WebSocket LAN Relay)
+  // Lightweight Camera Hand-Wave Gesture Tracker (<1% CPU, 64x48 @ ~8Hz)
+  useEffect(() => {
+    if (!gesturesRunning || !project.settings.gesturesEnabled) return;
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    let timer = 0;
+    let videoEl: HTMLVideoElement | null = null;
+
+    const start = async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          showToast('Gesture camera requires HTTPS or localhost.');
+          setGesturesRunning(false);
+          return;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 160 }, height: { ideal: 120 } },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        videoEl = document.createElement('video');
+        videoEl.srcObject = stream;
+        videoEl.muted = true;
+        videoEl.playsInline = true;
+        await videoEl.play().catch(() => {});
+
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 48;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        gestureDetector.reset();
+
+        timer = window.setInterval(() => {
+          if (!ctx || !videoEl || videoEl.readyState < 2) return;
+          ctx.drawImage(videoEl, 0, 0, 64, 48);
+          const data = ctx.getImageData(0, 0, 64, 48).data;
+          const res = gestureDetector.processFrame(data, 64, 48);
+          if (!res.gesture) return;
+          const p = projectRef.current;
+          if (res.gesture === 'wave-right' && p.cues.length > 0) {
+            const idx = p.cues.findIndex((x) => x.id === p.settings.activeCueId);
+            const next = p.cues[(idx + 1) % p.cues.length];
+            if (next) {
+              store.triggerCue(next.id);
+              showToast(`Wave → Cue: ${next.name}`);
+            }
+          } else if (res.gesture === 'wave-left' && p.cues.length > 0) {
+            const idx = p.cues.findIndex((x) => x.id === p.settings.activeCueId);
+            const prev = p.cues[(idx - 1 + p.cues.length) % p.cues.length];
+            if (prev) {
+              store.triggerCue(prev.id);
+              showToast(`Wave ← Cue: ${prev.name}`);
+            }
+          } else if (res.gesture === 'burst') {
+            store.updateSettings({ masterFlash: true });
+            window.setTimeout(() => store.updateSettings({ masterFlash: false }), 280);
+            showToast('Gesture Burst → Laser Flash!');
+          }
+        }, 125);
+      } catch {
+        showToast('Camera permission denied for Hand Gestures');
+        setGesturesRunning(false);
+      }
+    };
+
+    void start();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearInterval(timer);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      if (videoEl) videoEl.srcObject = null;
+    };
+  }, [gesturesRunning, project.settings.gesturesEnabled, gestureDetector, store]);
+
+  // Dual-transport Sync hub (BroadcastChannel + WebSocket LAN Relay + /api/osc triggers)
   useEffect(() => {
     const sync = new SyncClient('studio');
     syncRef.current = sync;
@@ -134,6 +284,10 @@ const StudioApp: React.FC = () => {
         if (safe) store.replaceProject(safe, false);
       } else if (msg.type === 'cmd:blackout') {
         store.updateSettings({ blackout: msg.value });
+      } else if (msg.type === 'cmd:flash') {
+        store.updateSettings({ masterFlash: msg.value });
+      } else if (msg.type === 'cmd:brightness') {
+        store.updateSettings({ masterBrightness: Math.max(0.15, Math.min(1.5, msg.value)) });
       } else if (msg.type === 'cmd:trigger-cue') {
         store.triggerCue(msg.cueId);
       }
@@ -156,7 +310,7 @@ const StudioApp: React.FC = () => {
 
   // Auto-pilot cue cycler
   useEffect(() => {
-    if (!project.settings.autoAdvanceCues || project.cues.length < 2) return;
+    if (!project.settings.autoAdvanceCues || project.cues.length < 2 || project.settings.playlistActive) return;
     const ms = Math.max(4, project.settings.autoAdvanceSec) * 1000;
     const id = window.setInterval(() => {
       const idx = project.cues.findIndex((c) => c.id === project.settings.activeCueId);
@@ -164,7 +318,41 @@ const StudioApp: React.FC = () => {
       if (next) store.triggerCue(next.id);
     }, ms);
     return () => window.clearInterval(id);
-  }, [project.settings.autoAdvanceCues, project.settings.autoAdvanceSec, project.settings.activeCueId, project.cues, store]);
+  }, [
+    project.settings.autoAdvanceCues,
+    project.settings.autoAdvanceSec,
+    project.settings.activeCueId,
+    project.settings.playlistActive,
+    project.cues,
+    store,
+  ]);
+
+  // Show Playlist Sequence Runner
+  useEffect(() => {
+    if (!project.settings.playlistActive || project.playlist.length === 0) return;
+    let index = 0;
+    let timer = 0;
+
+    const runStep = () => {
+      const list = projectRef.current.playlist;
+      if (list.length === 0) return;
+      const item = list[index % list.length];
+      if (item.kind === 'cue') {
+        store.triggerCue(item.targetId);
+      } else if (item.kind === 'template') {
+        store.loadTemplate(item.targetId, false);
+      } else if (item.kind === 'shader') {
+        store.addShaderSourceAndAssign(item.targetId, item.name);
+      }
+      index = (index + 1) % list.length;
+      timer = window.setTimeout(runStep, Math.max(5, item.durationSec) * 1000);
+    };
+
+    runStep();
+    return () => {
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [project.settings.playlistActive, project.playlist.length, store]);
 
   // Pro Keyboard Shortcuts (including Spacebar hold-to-flash blinder & A for Live Dark Align!)
   useEffect(() => {
@@ -229,7 +417,7 @@ const StudioApp: React.FC = () => {
     if (audioActive) {
       audioEngine.stop();
       setAudioActive(false);
-      showToast('Microphone audio reactive OFF');
+      showToast('Audio reactive OFF');
     } else {
       const res = await audioEngine.startMicrophone();
       if (res.ok) {
@@ -238,6 +426,61 @@ const StudioApp: React.FC = () => {
       } else {
         showToast(res.error || 'Mic unavailable — use Tap BPM instead!');
       }
+    }
+  };
+
+  const handleStartSystemAudio = async () => {
+    const res = await audioEngine.startSystemAudio();
+    if (res.ok) {
+      setAudioActive(true);
+      showToast('System Audio loopback active — synced directly to PC music!');
+    } else {
+      showToast(res.error || 'System Audio requires Windows 11 / Desktop Chrome or Edge');
+    }
+  };
+
+  const handleConnectMidi = async () => {
+    const res = await midiCtrl.connect(
+      (action: MidiAction, value: number) => {
+        const p = projectRef.current;
+        if (action === 'blackout') {
+          store.updateSettings({ blackout: !p.settings.blackout });
+        } else if (action === 'flash') {
+          store.updateSettings({ masterFlash: value > 0.1 });
+        } else if (action === 'brightness') {
+          store.updateSettings({ masterBrightness: 0.15 + value * 1.25 });
+        } else if (action === 'nextCue' && p.cues.length > 0) {
+          const idx = p.cues.findIndex((c) => c.id === p.settings.activeCueId);
+          store.triggerCue(p.cues[(idx + 1) % p.cues.length].id);
+        } else if (action === 'prevCue' && p.cues.length > 0) {
+          const idx = p.cues.findIndex((c) => c.id === p.settings.activeCueId);
+          store.triggerCue(p.cues[(idx - 1 + p.cues.length) % p.cues.length].id);
+        } else if (action.startsWith('cue')) {
+          const idx = parseInt(action.replace('cue', ''), 10);
+          if (p.cues[idx]) store.triggerCue(p.cues[idx].id);
+        }
+      },
+      (info) => {
+        setMidiState({
+          connected: true,
+          supported: info.supported,
+          devices: info.devices,
+          learning: info.learning,
+          bindings: midiCtrl.getBindings(),
+        });
+      },
+    );
+    if (res.ok) {
+      setMidiState({
+        connected: true,
+        supported: true,
+        devices: res.devices,
+        learning: null,
+        bindings: midiCtrl.getBindings(),
+      });
+      showToast(res.devices.length > 0 ? `MIDI ready: ${res.devices[0]}` : 'MIDI enabled — plug in any USB MIDI pad/knob!');
+    } else {
+      showToast(res.error || 'WebMIDI unavailable on this browser');
     }
   };
 
@@ -297,8 +540,8 @@ const StudioApp: React.FC = () => {
     selectedSurface: store.selectedSurface,
     selectedVertexIndex: store.selectedVertexIndex,
     onSelectSurface: (id: string) => store.setSelectedSurfaceId(id),
-    onAddSurface: (type: SurfaceType) => {
-      store.addSurface(type);
+    onAddSurface: (type: SurfaceType, points?: Point[]) => {
+      store.addSurface(type, points);
       showToast(`Added ${type}`);
     },
     onStartDraw: (mode: DrawToolMode) => {
@@ -322,8 +565,29 @@ const StudioApp: React.FC = () => {
     onMatchCropToWall: store.matchCropToWall,
     onApplyPalette: store.applyScenePalette,
     onToggleSolo: store.toggleSoloSurface,
+    onAddGroup: store.addGroup,
+    onUpdateGroup: store.updateGroup,
+    onDeleteGroup: store.deleteGroup,
+    onAddPlaylistItem: store.addPlaylistItem,
+    onRemovePlaylistItem: store.removePlaylistItem,
+    onClearPlaylist: store.clearPlaylist,
     onTapBpm: handleTapBpm,
     onResyncBpm: handleResyncBpm,
+    onStartSystemAudio: () => void handleStartSystemAudio(),
+    audioMood,
+    midiState,
+    onConnectMidi: () => void handleConnectMidi(),
+    onStartMidiLearn: (action: MidiAction | null) => {
+      if (!midiState.connected) void handleConnectMidi();
+      midiCtrl.startLearn(action);
+      setMidiState((prev) => ({ ...prev, learning: action }));
+      if (action) showToast(`Press any key/knob on your MIDI controller for "${action}"...`);
+    },
+    onClearMidiBindings: () => {
+      midiCtrl.clearBindings();
+      setMidiState((prev) => ({ ...prev, bindings: [], learning: null }));
+      showToast('Cleared MIDI bindings');
+    },
     onStartBlankCanvas: () => {
       setPaintSourceId(null);
       setDrawMode(null);
@@ -355,6 +619,17 @@ const StudioApp: React.FC = () => {
     openYouTubeNonce,
   };
 
+  const isEasy = project.settings.uiMode === 'easy';
+  const mobileDockTabs: [MobileTab, React.FC<{ size?: number }>, string][] = [
+    ['surfaces', Layers, 'Layers'],
+    ['map', Move, 'Warp'],
+    ['sources', Sparkles, 'Sources'],
+    ...(project.settings.aiEnabled ? ([['ai', Wand2, 'AI']] as [MobileTab, React.FC<{ size?: number }>, string][]) : []),
+    ['fx', Sliders, 'FX'],
+    ['templates', FolderKanban, 'Presets'],
+    ['cues', Play, 'Cues'],
+  ];
+
   return (
     <div className="studio-shell">
       <TopBar
@@ -365,6 +640,7 @@ const StudioApp: React.FC = () => {
         canRedo={store.canRedo}
         showHandles={showHandles}
         audioActive={audioActive}
+        gesturesRunning={gesturesRunning}
         syncStatus={syncStatus}
         onUndo={store.undo}
         onRedo={store.redo}
@@ -375,6 +651,11 @@ const StudioApp: React.FC = () => {
         onToggleGrid={() => store.updateSettings({ showGridOverlay: !project.settings.showGridOverlay })}
         onToggleAudio={() => void toggleAudio()}
         onTapBpm={handleTapBpm}
+        onChangeUiMode={(mode) => {
+          store.updateSettings({ uiMode: mode });
+          setMobileTab('none');
+          showToast(mode === 'easy' ? 'Easy Show Mode active' : 'Pro Studio Mode active');
+        }}
         onEnterLiveAlign={() => {
           setPaintSourceId(null);
           setShowHandles(true);
@@ -384,6 +665,7 @@ const StudioApp: React.FC = () => {
         }}
         onOpenConnect={() => setOpenModal('connect')}
         onOpenProjectorSetup={() => setOpenModal('projector')}
+        onOpenAdmin={() => setOpenModal('admin')}
         onEnterPresent={() => {
           setPaintSourceId(null);
           setLiveAlignMode(false);
@@ -391,9 +673,18 @@ const StudioApp: React.FC = () => {
         }}
       />
 
-      {/* iPhone 16 Pro Max 1-Tap Easy Action Strip */}
-      {!liveAlignMode && (
+      {/* iPhone 16 Pro Max 1-Tap Easy Action Strip (Studio Mode) */}
+      {!liveAlignMode && !isEasy && (
         <div className="mobile-quickbar">
+          {project.settings.aiEnabled && (
+            <button
+              type="button"
+              className={`btn ${mobileTab === 'ai' ? 'btn-active' : ''}`}
+              onClick={() => setMobileTab((prev) => (prev === 'ai' ? 'none' : 'ai'))}
+            >
+              <Wand2 size={12} style={{ color: '#a78bfa' }} /> AI Studio
+            </button>
+          )}
           <button
             type="button"
             className={`btn ${mobileTab === 'templates' ? 'btn-active' : ''}`}
@@ -465,30 +756,84 @@ const StudioApp: React.FC = () => {
         </div>
       )}
 
-      <div className={`studio-body ${mobileTab !== 'none' && !liveAlignMode ? 'sheet-open' : ''}`}>
-        {/* Desktop Left Studio Panel */}
-        <aside className="panel-left">
-          <div className="panel-tabs">
-            <button type="button" className={`panel-tab ${leftTab === 'surfaces' ? 'active' : ''}`} onClick={() => setLeftTab('surfaces')}>
-              <Layers size={13} /> Map
-            </button>
-            <button type="button" className={`panel-tab ${leftTab === 'sources' ? 'active' : ''}`} onClick={() => setLeftTab('sources')}>
-              <Sparkles size={13} /> Sources
-            </button>
-            <button type="button" className={`panel-tab ${leftTab === 'templates' ? 'active' : ''}`} onClick={() => setLeftTab('templates')}>
-              <FolderKanban size={13} /> Presets
-            </button>
-            <button type="button" className={`panel-tab ${leftTab === 'cues' ? 'active' : ''}`} onClick={() => setLeftTab('cues')}>
-              <ListVideo size={13} /> Cues
-            </button>
-          </div>
-          <div className="panel-scroll">
-            {leftTab === 'surfaces' && <SurfacesView {...sharedProps} />}
-            {leftTab === 'sources' && <SourcesView {...sharedProps} />}
-            {leftTab === 'templates' && <TemplatesView {...sharedProps} />}
-            {leftTab === 'cues' && <CuesView {...sharedProps} />}
-          </div>
-        </aside>
+      <div className={`studio-body ${isEasy ? 'easy-body' : ''} ${mobileTab !== 'none' && !liveAlignMode && !isEasy ? 'sheet-open' : ''}`}>
+        {/* Easy Mode Guided Wizard OR Full Pro Studio Left Panel */}
+        {isEasy ? (
+          <EasyModeView
+            project={project}
+            audioActive={audioActive}
+            audioMood={audioMood}
+            onLoadTemplate={store.loadTemplate}
+            onApplyPalette={store.applyScenePalette}
+            onUpdateSettings={store.updateSettings}
+            onStartLaserPaint={sharedProps.onStartLaserPaint}
+            onStartTrace={() => sharedProps.onStartDraw('freehand-polygon')}
+            onEnterLiveAlign={() => {
+              setPaintSourceId(null);
+              setShowHandles(true);
+              setLiveAlignMode(true);
+            }}
+            onToggleAudio={() => void toggleAudio()}
+            onTapBpm={handleTapBpm}
+            onEnterPresent={() => {
+              setPaintSourceId(null);
+              setLiveAlignMode(false);
+              setPresentMode(true);
+            }}
+            onOpenConnect={() => setOpenModal('connect')}
+            onSwitchToStudio={(openAi) => {
+              store.updateSettings({ uiMode: 'studio' });
+              if (openAi && project.settings.aiEnabled) {
+                setLeftTab('ai');
+                setMobileTab('ai');
+              }
+            }}
+            onToast={showToast}
+          />
+        ) : (
+          <aside className="panel-left">
+            <div className="panel-tabs">
+              <button type="button" className={`panel-tab ${leftTab === 'surfaces' ? 'active' : ''}`} onClick={() => setLeftTab('surfaces')}>
+                <Layers size={13} /> Map
+              </button>
+              <button type="button" className={`panel-tab ${leftTab === 'sources' ? 'active' : ''}`} onClick={() => setLeftTab('sources')}>
+                <Sparkles size={13} /> Media
+              </button>
+              {project.settings.aiEnabled && (
+                <button type="button" className={`panel-tab ${leftTab === 'ai' ? 'active' : ''}`} onClick={() => setLeftTab('ai')}>
+                  <Wand2 size={13} style={{ color: leftTab === 'ai' ? '#c4b5fd' : undefined }} /> AI
+                </button>
+              )}
+              <button type="button" className={`panel-tab ${leftTab === 'templates' ? 'active' : ''}`} onClick={() => setLeftTab('templates')}>
+                <FolderKanban size={13} /> Stages
+              </button>
+              <button type="button" className={`panel-tab ${leftTab === 'cues' ? 'active' : ''}`} onClick={() => setLeftTab('cues')}>
+                <ListVideo size={13} /> Cues
+              </button>
+            </div>
+            <div className="panel-scroll">
+              {leftTab === 'surfaces' && <SurfacesView {...sharedProps} />}
+              {leftTab === 'sources' && <SourcesView {...sharedProps} />}
+              {leftTab === 'ai' && project.settings.aiEnabled && (
+                <AiStudioPanel
+                  project={project}
+                  onAddSource={store.addSource}
+                  onAddSurface={store.addSurface}
+                  onLoadTemplate={store.loadTemplate}
+                  onApplyPalette={store.applyScenePalette}
+                  onUpdateSurfaceFx={store.updateSurfaceFx}
+                  selectedSurfaceId={store.selectedSurfaceId}
+                  rendererRef={rendererRef}
+                  gesturesRunning={gesturesRunning}
+                  onToggleGestures={() => setGesturesRunning((v) => !v)}
+                  onToast={showToast}
+                />
+              )}
+              {leftTab === 'templates' && <TemplatesView {...sharedProps} />}
+              {leftTab === 'cues' && <CuesView {...sharedProps} />}
+            </div>
+          </aside>
+        )}
 
         {/* Center Interactive WebGL2 Mapping Canvas */}
         <StageCanvas
@@ -531,42 +876,46 @@ const StudioApp: React.FC = () => {
           rendererRefExternal={rendererRef}
         />
 
-        {/* Desktop Right Inspector Panel */}
-        <aside className="panel-right">
-          <div className="panel-tabs">
-            <button type="button" className={`panel-tab ${rightTab === 'transform' ? 'active' : ''}`} onClick={() => setRightTab('transform')}>
-              <Move size={13} /> Warp
-            </button>
-            <button type="button" className={`panel-tab ${rightTab === 'fx' ? 'active' : ''}`} onClick={() => setRightTab('fx')}>
-              <Sliders size={13} /> FX
-            </button>
-            <button type="button" className={`panel-tab ${rightTab === 'glsl' ? 'active' : ''}`} onClick={() => setRightTab('glsl')}>
-              <Code2 size={13} /> GLSL
-            </button>
-          </div>
-          <div className="panel-scroll">
-            {rightTab === 'transform' && <InspectorTransformView {...sharedProps} />}
-            {rightTab === 'fx' && <InspectorFxView {...sharedProps} />}
-            {rightTab === 'glsl' && <InspectorGlslView {...sharedProps} />}
-          </div>
-        </aside>
+        {/* Desktop Right Inspector Panel (Studio Mode only) */}
+        {!isEasy && (
+          <aside className="panel-right">
+            <div className="panel-tabs">
+              <button type="button" className={`panel-tab ${rightTab === 'transform' ? 'active' : ''}`} onClick={() => setRightTab('transform')}>
+                <Move size={13} /> Warp
+              </button>
+              <button type="button" className={`panel-tab ${rightTab === 'fx' ? 'active' : ''}`} onClick={() => setRightTab('fx')}>
+                <Sliders size={13} /> FX
+              </button>
+              <button type="button" className={`panel-tab ${rightTab === 'glsl' ? 'active' : ''}`} onClick={() => setRightTab('glsl')}>
+                <Code2 size={13} /> GLSL
+              </button>
+            </div>
+            <div className="panel-scroll">
+              {rightTab === 'transform' && <InspectorTransformView {...sharedProps} />}
+              {rightTab === 'fx' && <InspectorFxView {...sharedProps} />}
+              {rightTab === 'glsl' && <InspectorGlslView {...sharedProps} />}
+            </div>
+          </aside>
+        )}
 
-        {/* iPhone 16 Pro Max Bottom Sheet Drawer */}
-        {mobileTab !== 'none' && !liveAlignMode && (
+        {/* iPhone 16 Pro Max Floating Sheet Drawer (Studio Mode) */}
+        {!isEasy && mobileTab !== 'none' && !liveAlignMode && (
           <div className="mobile-sheet" key={mobileTab}>
             <div className="mobile-sheet-header" onClick={() => setMobileTab('none')}>
               <div className="sheet-grabber" />
               <div className="mobile-sheet-header-row">
                 <span style={{ textTransform: 'capitalize' }}>
                   {mobileTab === 'map'
-                    ? 'Warp & Input Slice'
+                    ? 'Warp, Bezier & 3D'
                     : mobileTab === 'fx'
-                      ? 'Easy FX, Laser & BPM'
-                      : mobileTab === 'templates'
-                        ? '21 Ready-Made Templates'
-                        : mobileTab === 'sources'
-                          ? 'YouTube, Media & 32 Visuals'
-                          : mobileTab}
+                      ? 'FX, Music, MIDI & Palettes'
+                      : mobileTab === 'ai'
+                        ? 'AI Studio & Spatial Tap-Map'
+                        : mobileTab === 'templates'
+                          ? '21 Stages & Community Hub'
+                          : mobileTab === 'sources'
+                            ? 'YouTube, 3D, Media & 32 Visuals'
+                            : mobileTab}
                 </span>
                 <button
                   type="button"
@@ -583,6 +932,21 @@ const StudioApp: React.FC = () => {
             <div className="mobile-sheet-body">
               {mobileTab === 'surfaces' && <SurfacesView {...sharedProps} />}
               {mobileTab === 'sources' && <SourcesView {...sharedProps} />}
+              {mobileTab === 'ai' && project.settings.aiEnabled && (
+                <AiStudioPanel
+                  project={project}
+                  onAddSource={store.addSource}
+                  onAddSurface={store.addSurface}
+                  onLoadTemplate={store.loadTemplate}
+                  onApplyPalette={store.applyScenePalette}
+                  onUpdateSurfaceFx={store.updateSurfaceFx}
+                  selectedSurfaceId={store.selectedSurfaceId}
+                  rendererRef={rendererRef}
+                  gesturesRunning={gesturesRunning}
+                  onToggleGestures={() => setGesturesRunning((v) => !v)}
+                  onToast={showToast}
+                />
+              )}
               {mobileTab === 'templates' && <TemplatesView {...sharedProps} />}
               {mobileTab === 'cues' && <CuesView {...sharedProps} />}
               {mobileTab === 'map' && <InspectorTransformView {...sharedProps} />}
@@ -592,26 +956,17 @@ const StudioApp: React.FC = () => {
         )}
       </div>
 
-      {/* iPhone 16 Pro Max Thumb Dock */}
-      {!liveAlignMode && (
-        <nav className="mobile-dock">
-          {(
-            [
-              ['surfaces', Layers, 'Layers'],
-              ['map', Move, 'Warp'],
-              ['sources', Sparkles, 'Sources'],
-              ['fx', Sliders, 'FX'],
-              ['templates', FolderKanban, 'Presets'],
-              ['cues', Play, 'Cues'],
-            ] as [MobileTab, React.FC<{ size?: number }>, string][]
-          ).map(([id, Icon, label]) => (
+      {/* Apple 2027 Floating Liquid Glass Capsule Dock (iPhone Studio Mode) */}
+      {!liveAlignMode && !isEasy && (
+        <nav className="mobile-dock" aria-label="Studio tools">
+          {mobileDockTabs.map(([id, Icon, label]) => (
             <button
               key={id}
               type="button"
               className={mobileTab === id ? 'active' : ''}
               onClick={() => setMobileTab((prev) => (prev === id ? 'none' : id))}
             >
-              <Icon size={18} />
+              <Icon size={17} />
               <span>{label}</span>
             </button>
           ))}
@@ -628,6 +983,15 @@ const StudioApp: React.FC = () => {
         />
       )}
 
+      {openModal === 'admin' && (
+        <AdminSettingsModal
+          project={project}
+          onUpdateSettings={store.updateSettings}
+          onResetFactory={store.resetToFactory}
+          onClose={() => setOpenModal('none')}
+          onToast={showToast}
+        />
+      )}
       {openModal === 'projector' && (
         <ProjectorSetupModal
           project={project}
@@ -655,3 +1019,4 @@ const StudioApp: React.FC = () => {
     </div>
   );
 };
+

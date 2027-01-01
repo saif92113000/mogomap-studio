@@ -180,6 +180,34 @@ export const OutputStage: React.FC<OutputStageProps> = ({
     }
   };
 
+  // Multi-projector edge-blending slice (?slice=left|right&blend=0.14 OR project.settings.outputSlice)
+  const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const sliceMode = (urlParams?.get('slice') as 'full' | 'left' | 'right' | null) ?? activeProj?.settings.outputSlice ?? 'full';
+  const blendAmt = Math.max(0, Math.min(0.35, Number(urlParams?.get('blend')) || activeProj?.settings.outputEdgeBlend || 0.14));
+
+  const sliceStyle: React.CSSProperties =
+    sliceMode === 'left'
+      ? {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: `${Math.round((2 - blendAmt) * 100)}%`,
+          height: '100%',
+          WebkitMaskImage: `linear-gradient(to right, #000 0%, #000 ${(1 - blendAmt) * 100}%, transparent 100%)`,
+          maskImage: `linear-gradient(to right, #000 0%, #000 ${(1 - blendAmt) * 100}%, transparent 100%)`,
+        }
+      : sliceMode === 'right'
+        ? {
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            width: `${Math.round((2 - blendAmt) * 100)}%`,
+            height: '100%',
+            WebkitMaskImage: `linear-gradient(to left, #000 0%, #000 ${(1 - blendAmt) * 100}%, transparent 100%)`,
+            maskImage: `linear-gradient(to left, #000 0%, #000 ${(1 - blendAmt) * 100}%, transparent 100%)`,
+          }
+        : { position: 'absolute', inset: 0 };
+
   return (
     <div
       className={`output-fullscreen ${showHud || interactiveYt ? 'show-cursor' : ''}`}
@@ -190,16 +218,18 @@ export const OutputStage: React.FC<OutputStageProps> = ({
         if (!interactiveYt) void toggleFullscreen();
       }}
     >
-      <canvas ref={canvasRef} style={{ position: 'relative', zIndex: 1 }} />
-      {activeProj && (
-        <YouTubeWarpLayer
-          project={activeProj}
-          stageWidth={vpSize.w}
-          stageHeight={vpSize.h}
-          interactive={interactiveYt}
-          playSignal={ytPlaySignal}
-        />
-      )}
+      <div style={sliceStyle}>
+        <canvas ref={canvasRef} style={{ position: 'relative', zIndex: 1 }} />
+        {activeProj && (
+          <YouTubeWarpLayer
+            project={activeProj}
+            stageWidth={vpSize.w}
+            stageHeight={vpSize.h}
+            interactive={interactiveYt}
+            playSignal={ytPlaySignal}
+          />
+        )}
+      </div>
 
       {standalone && !liveProject && !projectOverride && (
         <div

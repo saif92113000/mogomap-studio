@@ -94,3 +94,33 @@ test('WebSocket relay syncs valid state, reports peers, and drops disallowed mes
     await handle.close();
   }
 });
+
+test('LAN /api/osc endpoint validates commands and broadcasts flash/brightness/cue safely', async () => {
+  const handle = await startLanServer(webDist, 0);
+  const ws = new WebSocket(`ws://127.0.0.1:${handle.port}/ws`);
+  try {
+    await new Promise((r) => ws.once('open', r));
+    ws.send(JSON.stringify({ type: 'hello', role: 'studio', deviceName: 'Test', clientId: 's2' }));
+    await new Promise((r) => setTimeout(r, 50));
+
+    const received = [];
+    ws.on('message', (d) => received.push(JSON.parse(d.toString())));
+
+    const bad = await httpGet(handle.port, '/api/osc?cmd=exec&val=rm');
+    assert.equal(bad.status, 400);
+
+    const flash = await httpGet(handle.port, '/api/osc?cmd=flash&val=1');
+    assert.equal(flash.status, 200);
+
+    const bright = await httpGet(handle.port, '/api/osc?cmd=brightness&val=0.85');
+    assert.equal(bright.status, 200);
+
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(received.some((m) => m.type === 'cmd:flash' && m.value === true));
+    assert.ok(received.some((m) => m.type === 'cmd:brightness' && Math.abs(m.value - 0.85) < 0.01));
+  } finally {
+    ws.close();
+    await handle.close();
+  }
+});
+

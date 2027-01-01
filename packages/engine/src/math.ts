@@ -738,5 +738,40 @@ export function smoothClosedPolygon(points: Point[], iterations = 2): Point[] {
   return current;
 }
 
+/**
+ * Tessellate a closed polygon using smooth Cubic Bezier segments derived from Catmull-Rom tangents.
+ * Tension 0.0 -> sharp corners; 0.5 -> balanced Apple-smooth curves; 1.0 -> lush wide Bezier arches.
+ */
+export function tessellateBezierPolygon(points: Point[], tension = 0.5, segmentsPerEdge = 6): Point[] {
+  if (points.length < 3 || tension <= 0.01) return points;
+  const n = points.length;
+  const tClamp = clamp(tension, 0, 1.2);
+  const segs = Math.max(2, Math.min(10, Math.round(segmentsPerEdge)));
+  const out: Point[] = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = points[(i - 1 + n) % n];
+    const p1 = points[i];
+    const p2 = points[(i + 1) % n];
+    const p3 = points[(i + 2) % n];
+    const cp1x = p1.x + ((p2.x - p0.x) / 6) * tClamp;
+    const cp1y = p1.y + ((p2.y - p0.y) / 6) * tClamp;
+    const cp2x = p2.x - ((p3.x - p1.x) / 6) * tClamp;
+    const cp2y = p2.y - ((p3.y - p1.y) / 6) * tClamp;
+    for (let s = 0; s < segs; s++) {
+      const t = s / segs;
+      const mt = 1 - t;
+      const mt2 = mt * mt;
+      const t2 = t * t;
+      out.push({
+        x: mt2 * mt * p1.x + 3 * mt2 * t * cp1x + 3 * mt * t2 * cp2x + t2 * t * p2.x,
+        y: mt2 * mt * p1.y + 3 * mt2 * t * cp1y + 3 * mt * t2 * cp2y + t2 * t * p2.y,
+      });
+    }
+    if (out.length > 180) break;
+  }
+  return out.length >= 3 ? out : points;
+}
+
+
 
 

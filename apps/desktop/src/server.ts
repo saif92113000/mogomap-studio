@@ -58,6 +58,8 @@ const ALLOWED_MSG_TYPES = new Set([
   'state:surface',
   'cmd:trigger-cue',
   'cmd:blackout',
+  'cmd:flash',
+  'cmd:brightness',
   'cmd:ping',
   'cmd:pong',
 ]);
@@ -114,6 +116,40 @@ export function startLanServer(staticDir: string, preferredPort = 5179): Promise
             peers: peers.size,
           }),
         );
+        return;
+      }
+
+      // Lightweight local OSC/Webhook trigger (e.g., TouchOSC, iPhone Shortcuts, Stream Deck on home Wi-Fi)
+      if (decodedPath === '/api/osc') {
+        const parsedUrl = new URL(req.url ?? '/api/osc', 'http://localhost');
+        const cmd = parsedUrl.searchParams.get('cmd') ?? '';
+        const val = parsedUrl.searchParams.get('val') ?? '';
+        let relay: Record<string, unknown> | null = null;
+        if (cmd === 'blackout') {
+          relay = { type: 'cmd:blackout', value: val === '1' || val === 'true', senderId: 'osc' };
+        } else if (cmd === 'flash') {
+          relay = { type: 'cmd:flash', value: val === '1' || val === 'true', senderId: 'osc' };
+        } else if (cmd === 'brightness') {
+          const n = Number(val);
+          if (Number.isFinite(n)) {
+            relay = { type: 'cmd:brightness', value: Math.max(0.1, Math.min(1.5, n)), senderId: 'osc' };
+          }
+        } else if (cmd === 'cue' && val.length > 0 && val.length <= 80) {
+          relay = { type: 'cmd:trigger-cue', cueId: val, senderId: 'osc' };
+        }
+        if (!relay) {
+          res.writeHead(400, { ...SECURITY_HEADERS, 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Invalid OSC command (use cmd=blackout|flash|brightness|cue)' }));
+          return;
+        }
+        const payload = JSON.stringify(relay);
+        for (const peer of peers) {
+          if (peer.ws.readyState === WebSocket.OPEN) {
+            peer.ws.send(payload);
+          }
+        }
+        res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, relayed: peers.size, cmd }));
         return;
       }
 

@@ -735,6 +735,67 @@ export function useProjectStore() {
     }));
   }, [commit]);
 
+  /** Layer Groups (organize & fade/toggle multiple surfaces at once!) */
+  const addGroup = useCallback((name?: string) => {
+    const palette = ['#22d3ee', '#ff6b2b', '#ffd25a', '#10b981', '#ff2e93'];
+    commit((p) => {
+      const idx = (p.groups?.length ?? 0);
+      const grp = {
+        id: uid('grp'),
+        name: name?.trim() || `Group ${idx + 1}`,
+        visible: true,
+        locked: false,
+        opacity: 1,
+        color: palette[idx % palette.length],
+        collapsed: false,
+      };
+      return { ...p, groups: [...(p.groups ?? []), grp] };
+    });
+  }, [commit]);
+
+  const updateGroup = useCallback((groupId: string, patch: Partial<Project['groups'][number]>) => {
+    commit((p) => ({
+      ...p,
+      groups: (p.groups ?? []).map((g) => (g.id === groupId ? { ...g, ...patch } : g)),
+    }), false);
+  }, [commit]);
+
+  const deleteGroup = useCallback((groupId: string) => {
+    commit((p) => ({
+      ...p,
+      groups: (p.groups ?? []).filter((g) => g.id !== groupId),
+      surfaces: p.surfaces.map((s) => (s.groupId === groupId ? { ...s, groupId: null } : s)),
+    }));
+  }, [commit]);
+
+  /** Show Playlists (queue cues, templates, or shaders on an automatic timer!) */
+  const addPlaylistItem = useCallback((item: Omit<Project['playlist'][number], 'id'>) => {
+    commit((p) => ({
+      ...p,
+      playlist: [...(p.playlist ?? []), { ...item, id: uid('pl') }],
+    }));
+  }, [commit]);
+
+  const removePlaylistItem = useCallback((itemId: string) => {
+    commit((p) => ({
+      ...p,
+      playlist: (p.playlist ?? []).filter((x) => x.id !== itemId),
+    }));
+  }, [commit]);
+
+  const clearPlaylist = useCallback(() => {
+    commit((p) => ({
+      ...p,
+      playlist: [],
+      settings: { ...p.settings, playlistActive: false },
+    }));
+  }, [commit]);
+
+  const resetToFactory = useCallback(() => {
+    const fresh = createInitialProject();
+    replaceProject(fresh, true);
+  }, [replaceProject]);
+
   const selectedSurface = project.surfaces.find((s) => s.id === selectedSurfaceId) ?? null;
 
   return {
@@ -772,6 +833,13 @@ export function useProjectStore() {
     appendDoodleStroke,
     undoDoodleStroke,
     clearDoodle,
+    addGroup,
+    updateGroup,
+    deleteGroup,
+    addPlaylistItem,
+    removePlaylistItem,
+    clearPlaylist,
+    resetToFactory,
     addSource,
     addShaderSourceAndAssign,
     updateSource,

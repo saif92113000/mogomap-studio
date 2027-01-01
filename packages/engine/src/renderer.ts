@@ -12,12 +12,13 @@ import {
   getBounds,
   hexToRgb,
   mat3ToGlColumnMajor,
-  smoothClosedPolygon,
+  tessellateBezierPolygon,
   tessellateSmoothMesh,
   triangulatePolygon,
 } from './math.js';
 import { getNextNewYearTimestamp } from './defaults.js';
 import { drawCountdownSource, drawDoodleSource, drawTestPattern, drawTextSource } from './canvasSources.js';
+import { drawModel3DSource } from './mesh3d.js';
 
 export type MediaElementLookup = (sourceId: string) => HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null;
 
@@ -431,6 +432,26 @@ export class WebGL2Renderer {
       return { tex: cache.tex, invertV: true };
     }
 
+    if (source.type === 'model3d') {
+      const cache = this.getOrCreateCanvasCache(`m3d_${source.id}`, 720, 720);
+      const nowMs = Date.now();
+      const reactBass = surface.fx.audioReactive ? audio.bass * surface.fx.audioAmount : 0;
+      const cfgKey = `${source.model3dPreset}_${source.model3dWireframe}_${source.model3dAutoRotate}_${source.model3dYaw}_${source.model3dPitch}_${source.model3dZoom}_${source.color}_${source.colorB}_${source.model3dData?.vertices.length ?? 0}`;
+      if (
+        source.model3dAutoRotate !== false ||
+        reactBass > 0.04 ||
+        cache.lastKey !== cfgKey ||
+        !cache.lastDrawMs ||
+        nowMs - cache.lastDrawMs >= 33
+      ) {
+        drawModel3DSource(cache.ctx, 720, 720, source, timeSec * surface.fx.speed, reactBass);
+        this.uploadTexture(cache.tex, cache.canvas);
+        cache.lastKey = cfgKey;
+        cache.lastDrawMs = nowMs;
+      }
+      return { tex: cache.tex, invertV: true };
+    }
+
     if (source.type === 'image' || source.type === 'video' || source.type === 'camera' || source.type === 'screen') {
       const el = getMediaEl?.(source.id);
       if (!el) return null;
@@ -460,8 +481,10 @@ export class WebGL2Renderer {
 
   private buildMaskTexture(surface: Surface): WebGLTexture {
     const gl = this.gl!;
-    const pts = surface.smoothPolygon ? smoothClosedPolygon(surface.points, 2) : surface.points;
-    const key = `${JSON.stringify(pts)}_${surface.maskInverted}_${surface.maskFeather}`;
+    const pts = surface.smoothPolygon
+      ? tessellateBezierPolygon(surface.points, surface.bezierTension ?? 0.55, 6)
+      : surface.points;
+    const key = `${JSON.stringify(pts)}_${surface.maskInverted}_${surface.maskFeather}_${surface.bezierTension ?? 0.55}`;
     const existing = this.maskCaches.get(surface.id);
     if (existing && existing.key === key) return existing.tex;
 
@@ -524,7 +547,7 @@ export class WebGL2Renderer {
 
   private uploadSurfaceGeometry(surface: Surface): { indexCount: number; useHomography: boolean; invH: Float32Array | null } {
     const gl = this.gl!;
-    let ptsKey = `${surface.type}|${surface.meshCols}x${surface.meshRows}|${surface.smoothMesh !== false ? 1 : 0}|${surface.smoothPolygon ? 1 : 0}|`;
+    let ptsKey = `${surface.type}|${surface.meshCols}x${surface.meshRows}|${surface.smoothMesh !== false ? 1 : 0}|${surface.smoothPolygon ? 1 : 0}|${(surface.bezierTension ?? 0.55).toFixed(2)}|`;
     for (let i = 0; i < surface.points.length; i++) {
       ptsKey += `${surface.points[i].x.toFixed(4)},${surface.points[i].y.toFixed(4)};`;
     }
@@ -587,7 +610,9 @@ export class WebGL2Renderer {
           }
         }
       } else if (surface.type === 'polygon' && surface.points.length >= 3) {
-        const polyPts = surface.smoothPolygon ? smoothClosedPolygon(surface.points, 2) : surface.points;
+        const polyPts = surface.smoothPolygon
+          ? tessellateBezierPolygon(surface.points, surface.bezierTension ?? 0.55, 6)
+          : surface.points;
         const b = getBounds(polyPts);
         for (const p of polyPts) {
           positions.push(p.x, p.y);
@@ -645,6 +670,16 @@ export class WebGL2Renderer {
     const gl = this.gl;
     if (!gl || !this.compositeProg || !this.maskProg || this.disposed) return;
 
+    // Respect Admin Performance Profile dynamically (great for HP EliteBook iGPU & iPhone battery!)
+    const prof = project.settings.performanceProfile ?? 'balanced';
+    if (prof === 'eco') {
+      this.shaderRes = { w: 384, h: 216 };
+    } else if (prof === 'ultra') {
+      this.shaderRes = { w: 960, h: 540 };
+    } else {
+      this.shaderRes = typeof window !== 'undefined' && window.innerWidth > 960 ? { w: 720, h: 405 } : { w: 480, h: 270 };
+    }
+
     const nowSec = (performance.now() - this.startTime) / 1000;
     if (project.settings.freezeFrame) {
       if (!this.wasFrozen) {
@@ -679,7 +714,7 @@ export class WebGL2Renderer {
     gl.clearColor(bg[0], bg[1], bg[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    // Full-output test pattern override (for quick MoGo 4 Laser focusing)
+    // Full-output test pattern override (for quick MoGo 4 Laser focusing & camera calibration)
     if (project.settings.outputTestPattern) {
       const cache = this.getOrCreateCanvasCache('global_test_pattern', 1280, 720);
       if (cache.lastKey !== project.settings.outputTestPattern) {
@@ -692,6 +727,16 @@ export class WebGL2Renderer {
       return;
     }
 
+    const groupMap = new Map((project.groups ?? []).map((g) => [g.id, g]));
+    const isSurfaceVisible = (s: Surface): boolean => {
+      if (!s.visible) return false;
+      if (s.groupId) {
+        const grp = groupMap.get(s.groupId);
+        if (grp && !grp.visible) return false;
+      }
+      return true;
+    };
+
     const soloId = project.settings.soloSurfaceId;
     const hasSolo = Boolean(soloId && project.surfaces.some((s) => s.id === soloId));
     const sorted = [...project.surfaces].sort((a, b) => a.zIndex - b.zIndex);
@@ -701,7 +746,7 @@ export class WebGL2Renderer {
     const prepared = new Map<string, { tex: WebGLTexture; invertV: boolean }>();
     const frameShaderCache = new Map<string, { tex: WebGLTexture; invertV: boolean }>();
     for (const surface of sorted) {
-      if (!surface.visible || surface.type === 'mask' || !surface.sourceId) continue;
+      if (!isSurfaceVisible(surface) || surface.type === 'mask' || !surface.sourceId) continue;
       if (hasSolo && surface.id !== soloId) continue;
       const src = sourceMap.get(surface.sourceId);
       if (!src) continue;
@@ -714,15 +759,18 @@ export class WebGL2Renderer {
     gl.enable(gl.BLEND);
 
     for (const surface of sorted) {
-      if (!surface.visible) continue;
+      if (!isSurfaceVisible(surface)) continue;
       if (hasSolo && surface.id !== soloId && surface.type !== 'mask') continue;
+
+      const grp = surface.groupId ? groupMap.get(surface.groupId) : undefined;
+      const groupOpacity = grp ? grp.opacity : 1;
 
       if (surface.type === 'mask') {
         if (hasSolo && surface.id !== soloId) continue;
         if (surface.points.length < 3) continue;
         const maskTex = this.buildMaskTexture(surface);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        this.drawFullscreenQuad(maskTex, this.maskProg, surface.fx.opacity);
+        this.drawFullscreenQuad(maskTex, this.maskProg, surface.fx.opacity * groupOpacity);
         continue;
       }
 
@@ -756,7 +804,15 @@ export class WebGL2Renderer {
       const fx = surface.fx;
       const border = fx.border;
       const bCol = hexToRgb(border?.color || '#ffd25a');
-      const borderBeatBoost = fx.audioReactive ? 1 + audio.beat * 0.45 * fx.audioAmount : 1;
+      const target = fx.audioTarget ?? 'all';
+      const reactAmt = fx.audioReactive ? fx.audioAmount : 0;
+      const kickOrBeat = Math.max(audio.beat, audio.kick ?? 0);
+      const dynBrightness =
+        fx.brightness * (reactAmt > 0 && (target === 'brightness' || target === 'all') ? 1 + kickOrBeat * 0.35 * reactAmt : 1);
+      const dynHue =
+        fx.hue + (reactAmt > 0 && target === 'hue' ? (audio.mid * 90 + (audio.snare ?? 0) * 60) * reactAmt : 0);
+      const borderBeatBoost =
+        reactAmt > 0 && (target === 'border' || target === 'all') ? 1 + kickOrBeat * 0.55 * reactAmt : 1;
 
       gl.uniform1i(this.getUni(prog, 'uTex'), 0);
       gl.uniform1i(this.getUni(prog, 'uUseHomography'), geo.useHomography ? 1 : 0);
@@ -768,11 +824,11 @@ export class WebGL2Renderer {
       gl.uniform1i(this.getUni(prog, 'uFlipY'), fx.flipY ? 1 : 0);
       gl.uniform1f(this.getUni(prog, 'uRotation'), (fx.rotation * Math.PI) / 180);
       gl.uniform4f(this.getUni(prog, 'uCrop'), fx.crop.x, fx.crop.y, fx.crop.w, fx.crop.h);
-      gl.uniform1f(this.getUni(prog, 'uOpacity'), fx.opacity);
-      gl.uniform1f(this.getUni(prog, 'uBrightness'), fx.brightness);
+      gl.uniform1f(this.getUni(prog, 'uOpacity'), fx.opacity * groupOpacity);
+      gl.uniform1f(this.getUni(prog, 'uBrightness'), dynBrightness);
       gl.uniform1f(this.getUni(prog, 'uContrast'), fx.contrast);
       gl.uniform1f(this.getUni(prog, 'uSaturation'), fx.saturation);
-      gl.uniform1f(this.getUni(prog, 'uHue'), (fx.hue * Math.PI) / 180);
+      gl.uniform1f(this.getUni(prog, 'uHue'), (dynHue * Math.PI) / 180);
       gl.uniform1f(this.getUni(prog, 'uGamma'), fx.gamma);
       gl.uniform4f(this.getUni(prog, 'uFeather'), fx.feather.top, fx.feather.right, fx.feather.bottom, fx.feather.left);
       gl.uniform1f(this.getUni(prog, 'uFeatherGamma'), fx.feather.gamma);

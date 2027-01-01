@@ -13,12 +13,20 @@ export type SourceType =
   | 'video'
   | 'youtube'
   | 'doodle'
+  | 'model3d'
   | 'camera'
   | 'screen'
   | 'color'
   | 'test-pattern'
   | 'countdown'
   | 'text';
+
+export type Model3DPreset = 'cube' | 'crystal' | 'pyramid' | 'torus' | 'custom';
+
+export interface Model3DData {
+  vertices: [number, number, number][];
+  faces: number[][];
+}
 
 export interface DoodleStroke {
   color: string;
@@ -30,6 +38,7 @@ export interface DoodleStroke {
 export type TestPatternType =
   | 'alignment-grid'
   | 'mogo4-focus'
+  | 'calibration-markers'
   | 'checkerboard'
   | 'color-bars'
   | 'white-field'
@@ -58,6 +67,8 @@ export interface LaserBorderFX {
   intensity: number;  // 0.2..2.0 glow boost
 }
 
+export type AudioTarget = 'all' | 'brightness' | 'border' | 'scale' | 'hue';
+
 export interface SurfaceFX {
   opacity: number;       // 0..1
   brightness: number;    // 0..2 (1 default)
@@ -71,12 +82,23 @@ export interface SurfaceFX {
   colorB: string;        // hex color
   audioReactive: boolean;
   audioAmount: number;   // 0..2
+  audioTarget?: AudioTarget;
   feather: EdgeFeather;
   crop: CropRect;
   border: LaserBorderFX;
   rotation: number;      // degrees
   flipX: boolean;
   flipY: boolean;
+}
+
+export interface SurfaceGroup {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number; // 0..1 multiplier on member surfaces
+  color: string;   // visual tag color
+  collapsed?: boolean;
 }
 
 export interface Surface {
@@ -86,6 +108,7 @@ export interface Surface {
   visible: boolean;
   locked: boolean;
   zIndex: number;
+  groupId?: string | null;
   blendMode: BlendMode;
   sourceId: string | null;
   /**
@@ -100,8 +123,10 @@ export interface Surface {
   meshRows: number;
   /** When true, mesh control points are Catmull-Rom bicubic subdivided into silky curves */
   smoothMesh?: boolean;
-  /** When true, polygon / mask edges are Chaikin corner-cut into silky organic curves */
+  /** When true, polygon / mask edges are subdivided into smooth Bezier/organic curves */
   smoothPolygon?: boolean;
+  /** Cubic Bezier tension (0 = straight, 0.25..1.0 = lush architectural curves) */
+  bezierTension?: number;
   /** Mask options (only used when type === 'mask') */
   maskInverted: boolean;
   maskFeather: number; // 0..0.15 normalized blur radius
@@ -141,6 +166,14 @@ export interface Source {
   youtubeVideoId?: string;
   /** Freestyle hand-painted neon laser strokes (0..1 normalized coordinates) */
   doodleStrokes?: DoodleStroke[];
+  /** 3D Projection Surface / LiDAR OBJ Mesh options */
+  model3dPreset?: Model3DPreset;
+  model3dData?: Model3DData;
+  model3dWireframe?: boolean;
+  model3dAutoRotate?: boolean;
+  model3dYaw?: number;   // degrees
+  model3dPitch?: number; // degrees
+  model3dZoom?: number;  // 0.4..2.5
 }
 
 export interface CueSurfaceOverride {
@@ -163,12 +196,24 @@ export interface Cue {
   surfaceOverrides: Record<string, CueSurfaceOverride>;
 }
 
+export interface PlaylistItem {
+  id: string;
+  name: string;
+  kind: 'cue' | 'template' | 'shader';
+  targetId: string;
+  durationSec: number;
+}
+
 export interface ResolutionPreset {
   label: string;
   width: number;
   height: number;
   note?: string;
 }
+
+export type UiMode = 'studio' | 'easy';
+export type PerformanceProfile = 'eco' | 'balanced' | 'ultra';
+export type OutputSliceMode = 'full' | 'left' | 'right';
 
 export interface ProjectSettings {
   resolution: { width: number; height: number };
@@ -196,6 +241,22 @@ export interface ProjectSettings {
   autoAdvanceCues: boolean;
   autoAdvanceSec: number;
   activeCueId: string | null;
+  /** Admin, UX Mode & Feature Toggles */
+  uiMode: UiMode;
+  aiEnabled: boolean;
+  spatialCalibrationEnabled: boolean;
+  autoVjEnabled: boolean;
+  midiEnabled: boolean;
+  gesturesEnabled: boolean;
+  performanceProfile: PerformanceProfile;
+  ollamaEnabled: boolean;
+  ollamaUrl: string;   // strictly validated localhost/127.0.0.1 URL
+  ollamaModel: string;
+  /** Multi-projector edge-blending output slice */
+  outputSlice: OutputSliceMode;
+  outputEdgeBlend: number; // 0..0.35 soft blend width on overlapping edge
+  /** Playlist runner */
+  playlistActive: boolean;
 }
 
 export interface Project {
@@ -204,17 +265,26 @@ export interface Project {
   name: string;
   updatedAt: number;
   settings: ProjectSettings;
+  groups: SurfaceGroup[];
   sources: Source[];
   surfaces: Surface[];
   cues: Cue[];
+  playlist: PlaylistItem[];
 }
 
+export type AudioMood = 'chill' | 'groove' | 'energy' | 'drop';
+
 export interface AudioMetrics {
-  bass: number;   // 0..1
-  mid: number;    // 0..1
-  high: number;   // 0..1
-  energy: number; // 0..1
-  beat: number;   // 0..1 decaying impulse
+  bass: number;        // 0..1
+  mid: number;         // 0..1
+  high: number;        // 0..1
+  energy: number;      // 0..1
+  beat: number;        // 0..1 decaying impulse
+  kick?: number;       // 0..1 bass transient
+  snare?: number;      // 0..1 mid/high transient
+  drop?: number;       // 0..1 musical drop impulse
+  bpmEstimate?: number;
+  mood?: AudioMood;
 }
 
 export interface SnapGuide {
@@ -250,6 +320,7 @@ export interface MappingTemplate {
     sources: Source[];
     surfaces: Surface[];
     cues: Cue[];
+    groups?: SurfaceGroup[];
   };
 }
 
@@ -264,5 +335,7 @@ export type SyncMessage =
   | { type: 'state:surface'; surface: Surface; senderId: string }
   | { type: 'cmd:trigger-cue'; cueId: string; senderId: string }
   | { type: 'cmd:blackout'; value: boolean; senderId: string }
+  | { type: 'cmd:flash'; value: boolean; senderId: string }
+  | { type: 'cmd:brightness'; value: number; senderId: string }
   | { type: 'cmd:ping'; ts: number; senderId: string }
   | { type: 'cmd:pong'; ts: number; senderId: string };
