@@ -11,14 +11,17 @@ import {
   lerpHex,
   MAPPING_TEMPLATES,
   parseProjectJson,
+  REMIX_THEMES,
   removePolygonVertex,
   resampleMesh,
   rotatePoints,
   scalePoints,
   SCENE_PALETTES,
+  SHADER_LIBRARY,
   subdivideQuadToMesh,
   uid,
   type Cue,
+  type DetectedRoomObject,
   type DoodleStroke,
   type Point,
   type Project,
@@ -796,6 +799,331 @@ export function useProjectStore() {
     replaceProject(fresh, true);
   }, [replaceProject]);
 
+  /**
+   * Auto-Map every detected room object onto the MoGo 4 Laser stage with a cohesive Remix Theme,
+   * optional full-wall ambient backdrop, and optional Living Physics collisions!
+   */
+  const applyAutoMappedScene = useCallback(
+    (
+      objects: DetectedRoomObject[],
+      themeId: string,
+      includeWallBg = true,
+      includePhysics = false,
+    ) => {
+      const theme = REMIX_THEMES.find((t) => t.id === themeId) ?? REMIX_THEMES[0];
+      const pal = SCENE_PALETTES.find((p) => p.id === theme.paletteId) ?? SCENE_PALETTES[0];
+
+      commit((p) => {
+        const sources: Source[] = [];
+        const surfaces: Surface[] = [];
+        let z = 0;
+
+        if (includeWallBg) {
+          const wallSrc = createShaderSource(theme.wallShader, `Wall · ${theme.name}`, pal.colorA, pal.colorB);
+          sources.push(wallSrc);
+          surfaces.push(
+            createSurface(
+              'quad',
+              'Detected Wall Backdrop',
+              wallSrc.id,
+              z++,
+              [
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 1, y: 1 },
+                { x: 0, y: 1 },
+              ],
+              {
+                opacity: 0.72,
+                colorA: pal.colorA,
+                colorB: pal.colorB,
+                audioReactive: true,
+                feather: { top: 0.04, right: 0.04, bottom: 0.04, left: 0.04, gamma: 1.6 },
+              },
+            ),
+          );
+        }
+
+        const activeObjects = objects.filter((o) => o.role !== 'ignore');
+        activeObjects.forEach((obj, idx) => {
+          if (obj.role === 'mask') {
+            const maskSurf = createSurface('mask', `${obj.label} Cutout`, null, 100 + idx, obj.points);
+            maskSurf.maskFeather = 0.014;
+            maskSurf.maskInverted = false;
+            surfaces.push(maskSurf);
+            return;
+          }
+
+          const shaderId = theme.objectShaders[idx % theme.objectShaders.length] ?? 'aurora';
+          const isOutline = obj.role === 'outline' || (theme.outlineOnlyObjects && obj.kind === 'object');
+          const src: Source = isOutline
+            ? {
+                id: uid('src'),
+                name: `${obj.label} · Black Fill`,
+                type: 'color',
+                color: '#000000',
+                colorB: '#000000',
+                gradientAngle: 0,
+              }
+            : createShaderSource(shaderId, `${obj.label} Visual`, pal.colorA, pal.colorB);
+
+          sources.push(src);
+          const surf = createSurface(obj.shape, obj.label, src.id, z++, obj.points, {
+            colorA: idx % 2 === 0 ? pal.colorA : pal.colorB,
+            colorB: idx % 2 === 0 ? pal.colorB : pal.colorA,
+            audioReactive: true,
+            audioTarget: idx % 2 === 0 ? 'border' : 'all',
+            border: {
+              enabled: true,
+              width: isOutline ? 0.024 : 0.014,
+              color: theme.borderColor,
+              animated: true,
+              intensity: isOutline ? 1.65 : 1.2,
+            },
+          });
+          if (obj.shape === 'polygon') {
+            surf.smoothPolygon = true;
+            surf.bezierTension = 0.35;
+          }
+          surfaces.push(surf);
+        });
+
+        const physMode = includePhysics ? (theme.physicsMode ?? 'snow') : theme.physicsMode;
+        if (physMode) {
+          const physSrc: Source = {
+            id: uid('src'),
+            name: `Living Physics (${physMode.toUpperCase()})`,
+            type: 'physics',
+            physicsMode: physMode,
+            physicsDensity: 1.05,
+            physicsGravity: 1.0,
+            color: pal.colorA,
+            colorB: pal.colorB,
+          };
+          sources.push(physSrc);
+          const physSurf = createSurface(
+            'quad',
+            `Living ${physMode[0].toUpperCase()}${physMode.slice(1)} Layer`,
+            physSrc.id,
+            80,
+            [
+              { x: 0, y: 0 },
+              { x: 1, y: 0 },
+              { x: 1, y: 1 },
+              { x: 0, y: 1 },
+            ],
+            {
+              opacity: 0.92,
+              colorA: pal.colorA,
+              colorB: pal.colorB,
+              audioReactive: true,
+            },
+          );
+          physSurf.blendMode = 'additive';
+          surfaces.push(physSurf);
+        }
+
+        // Keep masks strictly above visual layers so TV cutouts stay pure black
+        surfaces.sort((a, b) => a.zIndex - b.zIndex);
+
+        if (surfaces.length > 0) {
+          setSelectedSurfaceId(surfaces[surfaces.length - 1].id);
+        }
+
+        return {
+          ...p,
+          name: `Auto-Mapped · ${theme.name}`,
+          sources,
+          surfaces,
+          cues: [],
+          settings: {
+            ...p.settings,
+            activeCueId: null,
+            soloSurfaceId: null,
+          },
+        };
+      });
+    },
+    [commit],
+  );
+
+  /** Remix visuals, colors & laser trim across ALL existing surfaces while keeping wall shapes 100% locked! */
+  const remixCurrentScene = useCallback(
+    (themeId: string) => {
+      const theme = REMIX_THEMES.find((t) => t.id === themeId) ?? REMIX_THEMES[0];
+      const pal = SCENE_PALETTES.find((p) => p.id === theme.paletteId) ?? SCENE_PALETTES[0];
+
+      commit((p) => {
+        const nextSources = [...p.sources];
+        const findOrMakeShader = (shaderId: string, label: string): string => {
+          const existing = nextSources.find((s) => s.type === 'shader' && s.shaderId === shaderId && !s.customGlsl);
+          if (existing) return existing.id;
+          const created = createShaderSource(shaderId, label, pal.colorA, pal.colorB);
+          nextSources.push(created);
+          return created.id;
+        };
+
+        let objIdx = 0;
+        let hasPhysics = false;
+        const nextSurfaces = p.surfaces.map((s) => {
+          if (s.type === 'mask') return s;
+          const currentSrc = nextSources.find((x) => x.id === s.sourceId);
+          if (currentSrc?.type === 'physics') {
+            hasPhysics = true;
+            if (theme.physicsMode) {
+              const sIdx = nextSources.findIndex((x) => x.id === currentSrc.id);
+              if (sIdx >= 0) {
+                nextSources[sIdx] = {
+                  ...currentSrc,
+                  physicsMode: theme.physicsMode,
+                  name: `Living Physics (${theme.physicsMode.toUpperCase()})`,
+                  color: pal.colorA,
+                  colorB: pal.colorB,
+                };
+              }
+            }
+            return { ...s, fx: { ...s.fx, colorA: pal.colorA, colorB: pal.colorB } };
+          }
+          // Preserve YouTube / uploaded media / countdown / 3D models — only restyle their colors & borders!
+          if (currentSrc && currentSrc.type !== 'shader' && currentSrc.type !== 'color') {
+            return {
+              ...s,
+              fx: {
+                ...s.fx,
+                colorA: pal.colorA,
+                colorB: pal.colorB,
+                border: { ...s.fx.border, color: theme.borderColor },
+              },
+            };
+          }
+
+          const isWall = s.zIndex === 0 && p.surfaces.length > 1;
+          const shId = isWall
+            ? theme.wallShader
+            : theme.objectShaders[objIdx++ % theme.objectShaders.length];
+          const shDef = SHADER_LIBRARY.find((sh) => sh.id === shId);
+          const newSrcId = findOrMakeShader(shId, shDef?.name ?? shId);
+
+          return {
+            ...s,
+            sourceId: newSrcId,
+            fx: {
+              ...s.fx,
+              colorA: isWall ? pal.colorA : objIdx % 2 === 0 ? pal.colorA : pal.colorB,
+              colorB: isWall ? pal.colorB : objIdx % 2 === 0 ? pal.colorB : pal.colorA,
+              border: {
+                ...s.fx.border,
+                enabled: !isWall || s.fx.border.enabled,
+                color: theme.borderColor,
+              },
+            },
+          };
+        });
+
+        // If theme includes Living Physics and scene doesn't have one yet, add a crisp additive physics overlay!
+        if (theme.physicsMode && !hasPhysics) {
+          const physSrc: Source = {
+            id: uid('src'),
+            name: `Living Physics (${theme.physicsMode.toUpperCase()})`,
+            type: 'physics',
+            physicsMode: theme.physicsMode,
+            physicsDensity: 1.0,
+            physicsGravity: 1.0,
+            color: pal.colorA,
+            colorB: pal.colorB,
+          };
+          nextSources.push(physSrc);
+          const physSurf = createSurface(
+            'quad',
+            `Living ${theme.physicsMode[0].toUpperCase()}${theme.physicsMode.slice(1)} Layer`,
+            physSrc.id,
+            80,
+            [
+              { x: 0, y: 0 },
+              { x: 1, y: 0 },
+              { x: 1, y: 1 },
+              { x: 0, y: 1 },
+            ],
+            { opacity: 0.9, colorA: pal.colorA, colorB: pal.colorB, audioReactive: true },
+          );
+          physSurf.blendMode = 'additive';
+          nextSurfaces.push(physSurf);
+        }
+
+        return { ...p, sources: nextSources, surfaces: nextSurfaces };
+      });
+    },
+    [commit],
+  );
+
+  /** 1-Tap Random Shuffle across all mapped shader surfaces + fresh palette (geometry stays locked!) */
+  const shuffleSceneVisuals = useCallback(() => {
+    const pal = SCENE_PALETTES[Math.floor(Math.random() * SCENE_PALETTES.length)];
+    commit((p) => {
+      const nextSources = [...p.sources];
+      const nextSurfaces = p.surfaces.map((s) => {
+        if (s.type === 'mask') return s;
+        const cur = nextSources.find((x) => x.id === s.sourceId);
+        if (cur && cur.type !== 'shader' && cur.type !== 'color') {
+          return {
+            ...s,
+            fx: { ...s.fx, colorA: pal.colorA, colorB: pal.colorB, border: { ...s.fx.border, color: pal.borderColor } },
+          };
+        }
+        const sh = SHADER_LIBRARY[Math.floor(Math.random() * SHADER_LIBRARY.length)];
+        let targetSrc = nextSources.find((x) => x.type === 'shader' && x.shaderId === sh.id && !x.customGlsl);
+        if (!targetSrc) {
+          targetSrc = createShaderSource(sh.id, sh.name, pal.colorA, pal.colorB);
+          nextSources.push(targetSrc);
+        }
+        return {
+          ...s,
+          sourceId: targetSrc.id,
+          fx: {
+            ...s.fx,
+            colorA: pal.colorA,
+            colorB: pal.colorB,
+            border: { ...s.fx.border, color: pal.borderColor },
+          },
+        };
+      });
+      return { ...p, sources: nextSources, surfaces: nextSurfaces };
+    });
+  }, [commit]);
+
+  /** Whole-Room Global Re-Align: shift/scale/tilt ALL unlocked surfaces together (for single-iPhone wireless fit or tripod bumps!) */
+  const transformAllSurfaces = useCallback(
+    (dx: number, dy: number, scaleFactor = 1, rotDeg = 0) => {
+      commit((p) => {
+        const rad = (rotDeg * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        return {
+          ...p,
+          surfaces: p.surfaces.map((s) => {
+            if (s.locked) return s;
+            return {
+              ...s,
+              points: s.points.map((pt) => {
+                // Transform around stage center (0.5, 0.5)
+                let rx = (pt.x - 0.5) * scaleFactor;
+                let ry = (pt.y - 0.5) * scaleFactor;
+                if (rotDeg !== 0) {
+                  const nx = rx * cos - ry * sin;
+                  const ny = rx * sin + ry * cos;
+                  rx = nx;
+                  ry = ny;
+                }
+                return { x: rx + 0.5 + dx, y: ry + 0.5 + dy };
+              }),
+            };
+          }),
+        };
+      });
+    },
+    [commit],
+  );
+
   const selectedSurface = project.surfaces.find((s) => s.id === selectedSurfaceId) ?? null;
 
   return {
@@ -840,6 +1168,10 @@ export function useProjectStore() {
     removePlaylistItem,
     clearPlaylist,
     resetToFactory,
+    applyAutoMappedScene,
+    remixCurrentScene,
+    shuffleSceneVisuals,
+    transformAllSurfaces,
     addSource,
     addShaderSourceAndAssign,
     updateSource,

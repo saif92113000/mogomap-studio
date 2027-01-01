@@ -76,11 +76,12 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type { WebGL2Renderer } from '@mogomap/engine';
+import type { PhysicsMode, WebGL2Renderer } from '@mogomap/engine';
 import { saveMediaBlob } from '../utils/media';
 import type { MediaManager } from '../utils/media';
 import type { MidiAction, MidiBinding } from '../utils/midi';
 import type { DrawToolMode } from './StageCanvas';
+import { SavedRoomsCard } from './SavedRoomsCard';
 
 function surfaceIcon(type: SurfaceType) {
   switch (type) {
@@ -132,6 +133,8 @@ interface SharedProps {
   onAddPlaylistItem: (item: Omit<PlaylistItem, 'id'>) => void;
   onRemovePlaylistItem: (id: string) => void;
   onClearPlaylist: () => void;
+  onReplaceProject: (proj: Project) => void;
+  onTransformAll: (dx: number, dy: number, scale?: number, rotDeg?: number) => void;
   onTapBpm: () => void;
   onResyncBpm: () => void;
   onStartSystemAudio: () => void;
@@ -754,8 +757,27 @@ export const SourcesView: React.FC<SharedProps> = ({
           <button type="button" className="btn btn-xs" onClick={() => addSpecial('color')}>
             <Palette size={11} /> Color
           </button>
-          <button type="button" className="btn btn-xs" onClick={() => addSpecial('test-pattern')}>
-            <Grid size={11} /> Grid
+          <button
+            type="button"
+            className="btn btn-xs btn-active-cyan"
+            onClick={() => {
+              onAddSource(
+                {
+                  id: uid('src'),
+                  name: 'Living Physics (SNOW)',
+                  type: 'physics',
+                  physicsMode: 'snow',
+                  physicsDensity: 1,
+                  physicsGravity: 1,
+                  color: '#e8f5ff',
+                  colorB: '#22d3ee',
+                },
+                true,
+              );
+              onToast('Living Physics added — snow lands & bounces off your TV/frames! Customize mode in Warp.');
+            }}
+          >
+            <Sparkles size={11} /> Physics
           </button>
         </div>
 
@@ -965,17 +987,20 @@ export const SourcesView: React.FC<SharedProps> = ({
   );
 };
 
-/* ==================== 3. TEMPLATES LIBRARY & COMMUNITY PRESET HUB ==================== */
+/* ==================== 3. TEMPLATES LIBRARY, SAVED ROOMS & COMMUNITY HUB ==================== */
 export const TemplatesView: React.FC<SharedProps> = ({
+  project,
   onLoadTemplate,
   onApplyPalette,
   onAddSource,
+  onReplaceProject,
+  onTransformAll,
   onExportJson,
   onImportJson,
   onToast,
 }) => {
   const [keepGeo, setKeepGeo] = useState(false);
-  const [subTab, setSubTab] = useState<'stages' | 'community'>('stages');
+  const [subTab, setSubTab] = useState<'stages' | 'rooms' | 'community'>('stages');
   const [catFilter, setCatFilter] = useState<'All' | MappingTemplate['category']>('All');
 
   const filteredTemplates =
@@ -987,10 +1012,13 @@ export const TemplatesView: React.FC<SharedProps> = ({
     <>
       <div className="section-card">
         <div className="section-header">
-          <span>Stages &amp; Community Hub</span>
+          <span>Stages &amp; Rooms</span>
           <div className="segmented-pill">
             <button type="button" className={subTab === 'stages' ? 'active' : ''} onClick={() => setSubTab('stages')}>
-              21 Stages
+              Stages
+            </button>
+            <button type="button" className={subTab === 'rooms' ? 'active' : ''} onClick={() => setSubTab('rooms')}>
+              Rooms
             </button>
             <button type="button" className={subTab === 'community' ? 'active' : ''} onClick={() => setSubTab('community')}>
               <Globe size={10} /> Hub
@@ -1043,7 +1071,14 @@ export const TemplatesView: React.FC<SharedProps> = ({
         </div>
       </div>
 
-      {subTab === 'stages' ? (
+      {subTab === 'rooms' ? (
+        <SavedRoomsCard
+          project={project}
+          onLoadProject={onReplaceProject}
+          onTransformAll={onTransformAll}
+          onToast={onToast}
+        />
+      ) : subTab === 'stages' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {filteredTemplates.map((tpl) => (
             <button
@@ -1920,6 +1955,62 @@ export const InspectorTransformView: React.FC<SharedProps> = ({
               step={0.05}
               value={assignedSrc.model3dZoom ?? 1}
               onChange={(e) => onUpdateSource(assignedSrc.id, { model3dZoom: parseFloat(e.target.value) })}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Special Source Inspector: Living Physics Collisions */}
+      {assignedSrc?.type === 'physics' && (
+        <div className="section-card" style={{ borderColor: 'rgba(56, 189, 248, 0.35)' }}>
+          <div className="section-header">
+            <span style={{ color: 'var(--accent-cyan)' }}>Living Physics Collisions</span>
+            <span className="tag" style={{ textTransform: 'uppercase' }}>{assignedSrc.physicsMode ?? 'snow'}</span>
+          </div>
+          <div style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
+            Particles automatically land, splash &amp; bounce off every mapped TV cutout and object on your wall!
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+            {(['snow', 'rain', 'sparks', 'orbs'] as PhysicsMode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`btn btn-xs ${(assignedSrc.physicsMode ?? 'snow') === m ? 'btn-active-cyan' : ''}`}
+                style={{ textTransform: 'capitalize' }}
+                onClick={() => onUpdateSource(assignedSrc.id, { physicsMode: m, name: `Living Physics (${m.toUpperCase()})` })}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <div className="field">
+            <div className="field-row">
+              <span className="field-label">Particle Density</span>
+              <span className="field-value">{Math.round((assignedSrc.physicsDensity ?? 1) * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              className="slider"
+              min={0.25}
+              max={1.8}
+              step={0.05}
+              value={assignedSrc.physicsDensity ?? 1}
+              onChange={(e) => onUpdateSource(assignedSrc.id, { physicsDensity: parseFloat(e.target.value) })}
+            />
+          </div>
+          <div className="field">
+            <div className="field-row">
+              <span className="field-label">Gravity / Speed</span>
+              <span className="field-value">{(assignedSrc.physicsGravity ?? 1).toFixed(2)}×</span>
+            </div>
+            <input
+              type="range"
+              className="slider"
+              min={0.3}
+              max={2.0}
+              step={0.05}
+              value={assignedSrc.physicsGravity ?? 1}
+              onChange={(e) => onUpdateSource(assignedSrc.id, { physicsGravity: parseFloat(e.target.value) })}
             />
           </div>
         </div>

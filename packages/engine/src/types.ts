@@ -14,12 +14,38 @@ export type SourceType =
   | 'youtube'
   | 'doodle'
   | 'model3d'
+  | 'physics'
   | 'camera'
   | 'screen'
   | 'color'
   | 'test-pattern'
   | 'countdown'
   | 'text';
+
+export type PhysicsMode = 'snow' | 'rain' | 'sparks' | 'orbs';
+
+export type DetectedObjectKind = 'tv-screen' | 'frame' | 'circle' | 'object';
+export type DetectedObjectRole = 'visual' | 'outline' | 'mask' | 'ignore';
+
+export interface DetectedRoomObject {
+  id: string;
+  label: string;
+  kind: DetectedObjectKind;
+  role: DetectedObjectRole;
+  shape: 'quad' | 'circle' | 'polygon';
+  points: Point[]; // Normalized 0..1 coordinates
+  bbox: { x: number; y: number; w: number; h: number };
+  confidence: number;
+}
+
+export interface SavedRoomSlot {
+  id: string;
+  name: string;
+  savedAt: number;
+  surfaceCount: number;
+  thumbnailDataUrl?: string;
+  projectJson: string;
+}
 
 export type Model3DPreset = 'cube' | 'crystal' | 'pyramid' | 'torus' | 'custom';
 
@@ -174,6 +200,10 @@ export interface Source {
   model3dYaw?: number;   // degrees
   model3dPitch?: number; // degrees
   model3dZoom?: number;  // 0.4..2.5
+  /** Living Physics Sandbox options (snow, rain, Diwali sparks, bouncing laser orbs) */
+  physicsMode?: PhysicsMode;
+  physicsDensity?: number; // 0.2..2.0
+  physicsGravity?: number; // 0.2..2.0
 }
 
 export interface CueSurfaceOverride {

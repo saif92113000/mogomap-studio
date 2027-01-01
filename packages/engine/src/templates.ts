@@ -542,9 +542,9 @@ export const MAPPING_TEMPLATES: MappingTemplate[] = [
     createProject: () => {
       const ytSrc: Source = {
         id: uid('src'),
-        name: 'YouTube · 4K Fireworks',
+        name: 'YouTube · 4K Cozy Fireplace',
         type: 'youtube',
-        youtubeVideoId: 'FhonpOPr6TY',
+        youtubeVideoId: 'L_LUpnjgPso',
         muted: true,
         loop: true,
       };

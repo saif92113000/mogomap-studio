@@ -8,17 +8,20 @@ import {
 } from '@mogomap/engine';
 import {
   Activity,
+  Bookmark,
   Brush,
   Crosshair,
   Mic,
   MicOff,
   Play,
   QrCode,
+  ScanLine,
+  Shuffle,
   SlidersHorizontal,
   Sparkles,
-  Wand2,
   Zap,
 } from 'lucide-react';
+import { captureStageThumbnail, saveRoomSlot } from '../utils/rooms';
 
 interface EasyModeViewProps {
   project: Project;
@@ -26,6 +29,7 @@ interface EasyModeViewProps {
   audioMood: AudioMetrics['mood'];
   onLoadTemplate: (templateId: string, keepGeometry?: boolean) => void;
   onApplyPalette: (paletteId: string, applyAll: boolean) => void;
+  onShuffleVisuals: () => void;
   onUpdateSettings: (partial: Partial<Project['settings']>) => void;
   onStartLaserPaint: () => void;
   onStartTrace: () => void;
@@ -53,6 +57,7 @@ export const EasyModeView: React.FC<EasyModeViewProps> = ({
   audioMood,
   onLoadTemplate,
   onApplyPalette,
+  onShuffleVisuals,
   onUpdateSettings,
   onStartLaserPaint,
   onStartTrace,
@@ -84,12 +89,29 @@ export const EasyModeView: React.FC<EasyModeViewProps> = ({
       </div>
 
       <div className="panel-scroll" style={{ gap: 10 }}>
-        {/* Step 1: Pick a Show or Community Look */}
+        {/* Step 1: Pick a Show or Auto-Scan Wall */}
         <div className="easy-step-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="easy-step-badge">1</span>
-            <span style={{ fontWeight: 700, fontSize: 12.5 }}>Pick a Room Show</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="easy-step-badge">1</span>
+              <span style={{ fontWeight: 700, fontSize: 12.5 }}>Scan Wall or Pick Show</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-xs btn-active"
+              onClick={() => {
+                onShuffleVisuals();
+                onToast('Shuffled visuals & colors!');
+              }}
+            >
+              <Shuffle size={11} /> Shuffle
+            </button>
           </div>
+          {project.settings.aiEnabled && (
+            <button type="button" className="btn btn-sm btn-active-cyan" onClick={() => onSwitchToStudio(true)}>
+              <ScanLine size={13} /> Auto-Detect Objects on My Wall (iPhone!)
+            </button>
+          )}
           <div className="shader-grid">
             {featured.map((tpl) => (
               <button
@@ -125,11 +147,11 @@ export const EasyModeView: React.FC<EasyModeViewProps> = ({
           </div>
         </div>
 
-        {/* Step 2: Fit to Your Wall */}
+        {/* Step 2: Fit to Your Wall & Save */}
         <div className="easy-step-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="easy-step-badge">2</span>
-            <span style={{ fontWeight: 700, fontSize: 12.5 }}>Fit to Wall or Freestyle</span>
+            <span style={{ fontWeight: 700, fontSize: 12.5 }}>Fit to Wall &amp; Save Room</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <button type="button" className="btn btn-sm btn-active-cyan" onClick={onEnterLiveAlign}>
@@ -141,11 +163,16 @@ export const EasyModeView: React.FC<EasyModeViewProps> = ({
             <button type="button" className="btn btn-sm" onClick={onStartTrace}>
               <Brush size={13} style={{ color: 'var(--accent-gold)' }} /> Trace Object
             </button>
-            {project.settings.aiEnabled && (
-              <button type="button" className="btn btn-sm" onClick={() => onSwitchToStudio(true)}>
-                <Wand2 size={13} style={{ color: '#a78bfa' }} /> AI Tap-Map
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                saveRoomSlot(project.name, project, captureStageThumbnail());
+                onToast(`Saved "${project.name}" to My Rooms!`);
+              }}
+            >
+              <Bookmark size={13} style={{ color: 'var(--accent-cyan)' }} /> Save Room
+            </button>
           </div>
         </div>
 
@@ -219,18 +246,18 @@ export const EasyModeView: React.FC<EasyModeViewProps> = ({
           </div>
         </div>
 
-        {/* Step 4: Go Live */}
+        {/* Step 4: Go Live Wirelessly on MoGo 4 Laser */}
         <div className="easy-step-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="easy-step-badge">4</span>
-            <span style={{ fontWeight: 700, fontSize: 12.5 }}>Project Live</span>
+            <span style={{ fontWeight: 700, fontSize: 12.5 }}>Project Wirelessly (AirScreen / HDMI)</span>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button type="button" className="btn btn-sm btn-primary" style={{ flex: 1 }} onClick={onEnterPresent}>
               <Play size={13} /> Present Fullscreen
             </button>
             <button type="button" className="btn btn-sm" onClick={onOpenConnect}>
-              <QrCode size={13} /> Connect
+              <QrCode size={13} /> Wireless
             </button>
           </div>
           <button

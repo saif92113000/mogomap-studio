@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   autoDetectDarkScreenRect,
+  autoDetectRoomObjects,
   CALIBRATION_MARKER_POINTS,
   COMMUNITY_PRESETS,
   decodeProjectFromHash,
+  extractObstaclesFromSurfaces,
   extractYouTubeVideoId,
   generateLocalShaderFromPrompt,
   isSafeLocalOllamaUrl,
@@ -14,6 +16,7 @@ import {
   MotionGestureDetector,
   parseObjMesh,
   parseProjectJson,
+  REMIX_THEMES,
   SCENE_PALETTES,
   segmentObjectAtTap,
   SHADER_LIBRARY,
@@ -281,5 +284,68 @@ test('Spatial homography, 1-tap segmentation, dark TV detector & gesture tracker
   assert.equal(res.gesture, 'burst');
   assert.ok(res.motionIntensity > 0.8);
 });
+
+test('autoDetectRoomObjects detects TV, frame & circular clock simultaneously and REMIX_THEMES are valid', () => {
+  const w = 160;
+  const h = 90;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      // Warm light wall background
+      let r = 215, g = 208, b = 198;
+      // Dark TV screen in center (52..108, 24..56)
+      if (x >= 52 && x <= 108 && y >= 24 && y <= 56) {
+        r = 16; g = 18; b = 22;
+      }
+      // Left blue framed poster (14..38, 20..58)
+      else if (x >= 14 && x <= 38 && y >= 20 && y <= 58) {
+        r = 40; g = 75; b = 125;
+      }
+      // Right circular brown clock centered at (134, 38) radius 13
+      else if (Math.hypot(x - 134, y - 38) <= 13) {
+        r = 92; g = 60; b = 40;
+      }
+      rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
+    }
+  }
+
+  const objects = autoDetectRoomObjects(rgba, w, h, 55);
+  assert.ok(objects.length >= 3, `Expected >=3 detected objects, got ${objects.length}`);
+  assert.ok(objects.some((o) => o.kind === 'tv-screen' && o.role === 'mask'), 'Should detect TV as blackout mask');
+  assert.ok(objects.some((o) => o.kind === 'frame'), 'Should detect rectangular frame');
+  assert.ok(objects.some((o) => o.kind === 'circle'), 'Should detect circular clock');
+
+  const shaderIds = new Set(SHADER_LIBRARY.map((s) => s.id));
+  const palIds = new Set(SCENE_PALETTES.map((p) => p.id));
+  assert.ok(REMIX_THEMES.length >= 6);
+  for (const theme of REMIX_THEMES) {
+    assert.ok(palIds.has(theme.paletteId), `Theme ${theme.id} references unknown palette ${theme.paletteId}`);
+    assert.ok(shaderIds.has(theme.wallShader), `Theme ${theme.id} references unknown wall shader ${theme.wallShader}`);
+    for (const sh of theme.objectShaders) {
+      assert.ok(shaderIds.has(sh), `Theme ${theme.id} references unknown object shader ${sh}`);
+    }
+  }
+
+  // Living Physics obstacle extraction skips full-wall backdrop and includes TV mask
+  const obs = extractObstaclesFromSurfaces(
+    [
+      {
+        id: 'wall',
+        visible: true,
+        points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+      },
+      {
+        id: 'tv',
+        visible: true,
+        points: [{ x: 0.3, y: 0.25 }, { x: 0.7, y: 0.25 }, { x: 0.7, y: 0.65 }, { x: 0.3, y: 0.65 }],
+      },
+    ],
+    'phys',
+  );
+  assert.equal(obs.length, 1);
+  assert.ok(Math.abs(obs[0].minY - 0.25) < 0.001);
+});
+
 
 

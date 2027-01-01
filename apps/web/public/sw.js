@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mogomap-v4';
+const CACHE_NAME = 'mogomap-v5';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

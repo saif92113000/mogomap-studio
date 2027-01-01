@@ -7,16 +7,20 @@ import {
   type AudioMetrics,
   type Project,
 } from '@mogomap/engine';
-import { Maximize2, Minimize2, X } from 'lucide-react';
+import { Maximize2, Minimize2, Pause, Play, Shuffle, SkipForward, X, Zap } from 'lucide-react';
 import { MediaManager } from '../utils/media';
 import { SyncClient } from '../store/sync';
 import { YouTubeWarpLayer } from './YouTubeWarpLayer';
 
 interface OutputStageProps {
-  /** Provided when invoked in-page via "Present" button (USB-C -> HDMI wired iPhone 16 Pro Max!) */
+  /** Provided when invoked in-page via "Present" button (Wireless AirPlay/AirScreen or HDMI!) */
   projectOverride?: Project;
   mediaManagerOverride?: MediaManager;
   audioMetricsOverride?: React.MutableRefObject<AudioMetrics>;
+  onShuffle?: () => void;
+  onNextCue?: () => void;
+  onToggleBlackout?: () => void;
+  onSetFlash?: (on: boolean) => void;
   onExit?: () => void;
   /** True when launched directly as standalone wireless/HDMI projector window (?mode=output) */
   standalone?: boolean;
@@ -26,6 +30,10 @@ export const OutputStage: React.FC<OutputStageProps> = ({
   projectOverride,
   mediaManagerOverride,
   audioMetricsOverride,
+  onShuffle,
+  onNextCue,
+  onToggleBlackout,
+  onSetFlash,
   onExit,
   standalone = false,
 }) => {
@@ -259,10 +267,63 @@ export const OutputStage: React.FC<OutputStageProps> = ({
         </div>
       )}
 
-      <div className="output-overlay-hint" style={{ opacity: showHud || interactiveYt ? 1 : 0, pointerEvents: showHud || interactiveYt ? 'auto' : 'none' }}>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a1a7b3' }}>
-          {standalone ? 'OUTPUT STAGE' : 'CLEAN PRESENT MODE'}
+      <div className="output-overlay-hint" style={{ opacity: showHud || interactiveYt ? 1 : 0, pointerEvents: showHud || interactiveYt ? 'auto' : 'none', maxWidth: 'calc(100vw - 20px)', overflowX: 'auto' }}>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: '#a1a7b3', whiteSpace: 'nowrap' }}>
+          {standalone ? 'OUTPUT' : 'LIVE PRESENT'}
         </span>
+        {onShuffle && (
+          <button
+            type="button"
+            className="btn btn-xs btn-active"
+            onClick={(e) => {
+              e.stopPropagation();
+              onShuffle();
+            }}
+          >
+            <Shuffle size={11} /> Shuffle
+          </button>
+        )}
+        {onNextCue && activeProj && activeProj.cues.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              onNextCue();
+            }}
+          >
+            <SkipForward size={11} /> Cue
+          </button>
+        )}
+        {onSetFlash && (
+          <button
+            type="button"
+            className={`btn btn-xs btn-flash ${activeProj?.settings.masterFlash ? 'flashing' : ''}`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onSetFlash(true);
+            }}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              onSetFlash(false);
+            }}
+            onPointerLeave={() => onSetFlash(false)}
+          >
+            <Zap size={11} /> Flash
+          </button>
+        )}
+        {onToggleBlackout && (
+          <button
+            type="button"
+            className={`btn btn-xs ${activeProj?.settings.blackout ? 'btn-danger-active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleBlackout();
+            }}
+          >
+            {activeProj?.settings.blackout ? <Play size={11} /> : <Pause size={11} />} Blackout
+          </button>
+        )}
         {hasYouTube && (
           <button
             type="button"
@@ -273,11 +334,11 @@ export const OutputStage: React.FC<OutputStageProps> = ({
               setInteractiveYt((v) => !v);
             }}
           >
-            {interactiveYt ? 'Lock Video' : 'Tap YouTube'}
+            {interactiveYt ? 'Lock Video' : 'Tap YT'}
           </button>
         )}
         <button type="button" className="btn btn-xs" onClick={(e) => { e.stopPropagation(); void toggleFullscreen(); }}>
-          {isFullscreen ? <Minimize2 size={12} /> : <Maximize2 size={12} />} Fullscreen
+          {isFullscreen ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
         </button>
         {onExit && (
           <button type="button" className="btn btn-xs btn-primary" onClick={(e) => { e.stopPropagation(); onExit(); }}>

@@ -292,10 +292,21 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
             </div>
           )}
 
-          {/* Browser Second-Window Output */}
-          <div className="section-card">
+          {/* Wireless-First iPhone 16 Pro Max -> XGIMI MoGo 4 Laser Guide (Zero Laptop!) */}
+          <div className="section-card" style={{ borderColor: 'rgba(56, 189, 248, 0.35)' }}>
             <div className="section-header">
-              <span>Same-Device Output Options</span>
+              <span style={{ color: 'var(--accent-cyan)' }}>Wireless iPhone → MoGo 4 Laser (Recommended, No Laptop!)</span>
+            </div>
+            <div className="checklist-item">
+              <span className="checklist-badge">WIRELESS</span>
+              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                Open the free <strong style={{ color: 'var(--text-primary)' }}>AirScreen</strong> app on your XGIMI MoGo 4 Laser (Google TV) → swipe down Control Center on iPhone 16 Pro Max → tap{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>Screen Mirroring</strong> → tap AirScreen → rotate sideways &amp; tap{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>Present</strong>! Tap once during Present Mode to reveal stealth Shuffle / Flash / Cue controls.
+              </div>
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+              <strong>Note:</strong> MoGo 4 Laser&apos;s USB-C port is charging-only (no USB video). If Wi-Fi is congested, use a <strong>USB-C → HDMI</strong> adapter into the projector&apos;s HDMI port instead.
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-sm btn-primary" style={{ flex: 1 }} onClick={onOpenPopout}>
@@ -304,9 +315,6 @@ export const ConnectModal: React.FC<ConnectModalProps> = ({
               <button type="button" className="btn btn-sm" onClick={() => void copyShareHashLink()}>
                 <Copy size={13} /> Copy Scene Link
               </button>
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-              <strong>On iPhone 16 Pro Max (wired USB-C → HDMI):</strong> Connect your adapter to the MoGo 4 Laser HDMI port, rotate phone sideways, then tap <strong>Present</strong> in the top bar for pure zero-lag 1080p60 output!
             </div>
           </div>
 

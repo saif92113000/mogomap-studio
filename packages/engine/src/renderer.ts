@@ -19,6 +19,7 @@ import {
 import { getNextNewYearTimestamp } from './defaults.js';
 import { drawCountdownSource, drawDoodleSource, drawTestPattern, drawTextSource } from './canvasSources.js';
 import { drawModel3DSource } from './mesh3d.js';
+import { extractObstaclesFromSurfaces, LivingPhysicsEngine } from './physics.js';
 
 export type MediaElementLookup = (sourceId: string) => HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null;
 
@@ -72,6 +73,7 @@ export class WebGL2Renderer {
   private solidTextures = new Map<string, { key: string; tex: WebGLTexture }>();
   private canvasCaches = new Map<string, CanvasCache>();
   private maskCaches = new Map<string, { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: WebGLTexture; key: string }>();
+  private physicsEngine = new LivingPhysicsEngine();
   private startTime = performance.now();
   private frozenTime = 0;
   private wasFrozen = false;
@@ -305,6 +307,7 @@ export class WebGL2Renderer {
     audio: AudioMetrics,
     getMediaEl?: MediaElementLookup,
     frameShaderCache?: Map<string, { tex: WebGLTexture; invertV: boolean }>,
+    allSurfaces: Surface[] = [],
   ): { tex: WebGLTexture; invertV: boolean } | null {
     const gl = this.gl!;
 
@@ -449,6 +452,28 @@ export class WebGL2Renderer {
         cache.lastKey = cfgKey;
         cache.lastDrawMs = nowMs;
       }
+      return { tex: cache.tex, invertV: true };
+    }
+
+    if (source.type === 'physics') {
+      const cache = this.getOrCreateCanvasCache(`phys_${source.id}`, 640, 360);
+      const obstacles = extractObstaclesFromSurfaces(allSurfaces, surface.id);
+      const reactBass = surface.fx.audioReactive ? audio.bass * surface.fx.audioAmount : 0;
+      const reactBeat = surface.fx.audioReactive ? audio.beat * surface.fx.audioAmount : 0;
+      this.physicsEngine.stepAndDraw(
+        source.id,
+        cache.ctx,
+        640,
+        360,
+        source,
+        obstacles,
+        surface.fx.colorA || source.color || '#e8f5ff',
+        surface.fx.colorB || source.colorB || '#22d3ee',
+        surface.fx.speed,
+        reactBass,
+        reactBeat,
+      );
+      this.uploadTexture(cache.tex, cache.canvas);
       return { tex: cache.tex, invertV: true };
     }
 
@@ -750,7 +775,7 @@ export class WebGL2Renderer {
       if (hasSolo && surface.id !== soloId) continue;
       const src = sourceMap.get(surface.sourceId);
       if (!src) continue;
-      const res = this.resolveSourceTexture(src, surface, t, audio, getMediaEl, frameShaderCache);
+      const res = this.resolveSourceTexture(src, surface, t, audio, getMediaEl, frameShaderCache, sorted);
       if (res) prepared.set(surface.id, res);
     }
 

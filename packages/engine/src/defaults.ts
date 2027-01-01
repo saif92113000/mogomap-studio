@@ -77,8 +77,8 @@ export interface YouTubePreset {
 }
 
 export const YOUTUBE_VJ_PRESETS: YouTubePreset[] = [
-  { id: 'FhonpOPr6TY', name: '4K Fireworks Night Sky', tag: 'NYE' },
-  { id: 'BVdHrTfO2PE', name: '4K Cozy Fireplace 60fps', tag: 'Cozy' },
+  { id: 'L_LUpnjgPso', name: '4K Cozy Fireplace 60fps', tag: 'Cozy' },
+  { id: 'LXb3EKWsInQ', name: '4K Costa Rica HDR Nature', tag: '4K HDR' },
   { id: '1Of7tzR9be8', name: '4K Neon Sci-Fi Tunnel', tag: 'VJ' },
   { id: 'HCmfb2TFwb0', name: '4K Abstract Neon Loop', tag: 'Party' },
   { id: 'zWlePUUnm1o', name: '4K Northern Lights', tag: 'Chill' },
@@ -283,6 +283,7 @@ const VALID_SOURCE_TYPES = new Set([
   'youtube',
   'doodle',
   'model3d',
+  'physics',
   'camera',
   'screen',
   'color',
@@ -290,6 +291,7 @@ const VALID_SOURCE_TYPES = new Set([
   'countdown',
   'text',
 ]);
+const VALID_PHYSICS_MODES = new Set(['snow', 'rain', 'sparks', 'orbs']);
 const VALID_AUDIO_TARGETS = new Set(['all', 'brightness', 'border', 'scale', 'hue']);
 const VALID_MODEL3D_PRESETS = new Set(['cube', 'crystal', 'pyramid', 'torus', 'custom']);
 const VALID_PERF_PROFILES = new Set(['eco', 'balanced', 'ultra']);
@@ -555,6 +557,12 @@ export function parseProjectJson(json: string): Project | null {
                   .filter((f) => f.length >= 3),
               }
             : undefined,
+        physicsMode:
+          typeof item.physicsMode === 'string' && VALID_PHYSICS_MODES.has(item.physicsMode)
+            ? item.physicsMode
+            : undefined,
+        physicsDensity: finiteNum(item.physicsDensity, 1, 0.2, 2),
+        physicsGravity: finiteNum(item.physicsGravity, 1, 0.2, 2),
       });
       return acc;
     }, []);

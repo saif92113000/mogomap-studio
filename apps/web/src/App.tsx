@@ -571,6 +571,8 @@ const StudioApp: React.FC = () => {
     onAddPlaylistItem: store.addPlaylistItem,
     onRemovePlaylistItem: store.removePlaylistItem,
     onClearPlaylist: store.clearPlaylist,
+    onReplaceProject: (p: typeof project) => store.replaceProject(p, true),
+    onTransformAll: store.transformAllSurfaces,
     onTapBpm: handleTapBpm,
     onResyncBpm: handleResyncBpm,
     onStartSystemAudio: () => void handleStartSystemAudio(),
@@ -765,6 +767,7 @@ const StudioApp: React.FC = () => {
             audioMood={audioMood}
             onLoadTemplate={store.loadTemplate}
             onApplyPalette={store.applyScenePalette}
+            onShuffleVisuals={store.shuffleSceneVisuals}
             onUpdateSettings={store.updateSettings}
             onStartLaserPaint={sharedProps.onStartLaserPaint}
             onStartTrace={() => sharedProps.onStartDraw('freehand-polygon')}
@@ -821,6 +824,15 @@ const StudioApp: React.FC = () => {
                   onAddSurface={store.addSurface}
                   onLoadTemplate={store.loadTemplate}
                   onApplyPalette={store.applyScenePalette}
+                  onApplyAutoMappedScene={store.applyAutoMappedScene}
+                  onRemixScene={store.remixCurrentScene}
+                  onShuffleVisuals={store.shuffleSceneVisuals}
+                  onEnterLiveAlign={() => {
+                    setPaintSourceId(null);
+                    setShowHandles(true);
+                    setMobileTab('none');
+                    setLiveAlignMode(true);
+                  }}
                   onUpdateSurfaceFx={store.updateSurfaceFx}
                   selectedSurfaceId={store.selectedSurfaceId}
                   rendererRef={rendererRef}
@@ -871,6 +883,7 @@ const StudioApp: React.FC = () => {
             showToast('Inserted vertex on edge');
           }}
           onNudge={store.nudgeSelection}
+          onTransformAll={store.transformAllSurfaces}
           onToggleSnap={() => store.updateSettings({ snapEnabled: !project.settings.snapEnabled })}
           onCanvasTapBackground={() => setMobileTab('none')}
           rendererRefExternal={rendererRef}
@@ -906,15 +919,15 @@ const StudioApp: React.FC = () => {
               <div className="mobile-sheet-header-row">
                 <span style={{ textTransform: 'capitalize' }}>
                   {mobileTab === 'map'
-                    ? 'Warp, Bezier & 3D'
+                    ? 'Warp, Bezier, 3D & Physics'
                     : mobileTab === 'fx'
                       ? 'FX, Music, MIDI & Palettes'
                       : mobileTab === 'ai'
-                        ? 'AI Studio & Spatial Tap-Map'
+                        ? 'Auto-Scan Wall & AI Studio'
                         : mobileTab === 'templates'
-                          ? '21 Stages & Community Hub'
+                          ? 'Stages, My Rooms & Hub'
                           : mobileTab === 'sources'
-                            ? 'YouTube, 3D, Media & 32 Visuals'
+                            ? 'YouTube, 3D, Physics & 32 Visuals'
                             : mobileTab}
                 </span>
                 <button
@@ -939,6 +952,15 @@ const StudioApp: React.FC = () => {
                   onAddSurface={store.addSurface}
                   onLoadTemplate={store.loadTemplate}
                   onApplyPalette={store.applyScenePalette}
+                  onApplyAutoMappedScene={store.applyAutoMappedScene}
+                  onRemixScene={store.remixCurrentScene}
+                  onShuffleVisuals={store.shuffleSceneVisuals}
+                  onEnterLiveAlign={() => {
+                    setPaintSourceId(null);
+                    setShowHandles(true);
+                    setMobileTab('none');
+                    setLiveAlignMode(true);
+                  }}
                   onUpdateSurfaceFx={store.updateSurfaceFx}
                   selectedSurfaceId={store.selectedSurfaceId}
                   rendererRef={rendererRef}
@@ -973,12 +995,21 @@ const StudioApp: React.FC = () => {
         </nav>
       )}
 
-      {/* Clean Fullscreen Present Mode (iPhone USB-C -> HDMI wired zero-lag output!) */}
+      {/* Clean Fullscreen Present Mode (Wireless AirScreen/AirPlay OR HDMI — tap once for Stealth Play Bar!) */}
       {presentMode && (
         <OutputStage
           projectOverride={project}
           mediaManagerOverride={mediaManager}
           audioMetricsOverride={audioMetricsRef}
+          onShuffle={store.shuffleSceneVisuals}
+          onNextCue={() => {
+            if (project.cues.length === 0) return;
+            const idx = project.cues.findIndex((c) => c.id === project.settings.activeCueId);
+            const next = project.cues[(idx + 1) % project.cues.length];
+            if (next) store.triggerCue(next.id);
+          }}
+          onToggleBlackout={() => store.updateSettings({ blackout: !project.settings.blackout })}
+          onSetFlash={(on) => store.updateSettings({ masterFlash: on })}
           onExit={() => setPresentMode(false)}
         />
       )}

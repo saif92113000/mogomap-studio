@@ -62,6 +62,7 @@ interface StageCanvasProps {
   onLockToPresent: () => void;
   onInsertPolygonVertex: (surfaceId: string, edgeIndex: number, pt: Point) => void;
   onNudge: (dx: number, dy: number, wholeSurface: boolean) => void;
+  onTransformAll?: (dx: number, dy: number, scale?: number, rotDeg?: number) => void;
   onToggleSnap: () => void;
   onCanvasTapBackground?: () => void;
   rendererRefExternal?: React.MutableRefObject<WebGL2Renderer | null>;
@@ -105,6 +106,7 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
   onLockToPresent,
   onInsertPolygonVertex,
   onNudge,
+  onTransformAll,
   onToggleSnap,
   onCanvasTapBackground,
   rendererRefExternal,
@@ -654,6 +656,16 @@ export const StageCanvas: React.FC<StageCanvasProps> = ({
           >
             <Crosshair size={11} /> Nudge
           </button>
+          {onTransformAll && (
+            <>
+              <button type="button" className="btn btn-xs" onClick={() => onTransformAll(0, 0, 0.96)} title="Shrink whole room 4%">
+                <ZoomOut size={11} /> All
+              </button>
+              <button type="button" className="btn btn-xs" onClick={() => onTransformAll(0, 0, 1.04)} title="Grow whole room 4%">
+                <ZoomIn size={11} /> All
+              </button>
+            </>
+          )}
           <button type="button" className="btn btn-xs btn-primary" onClick={onLockToPresent}>
             <Check size={11} /> Lock &amp; Present
           </button>
