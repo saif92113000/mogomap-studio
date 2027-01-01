@@ -30,6 +30,7 @@ interface EasyModeViewProps {
   onLoadTemplate: (templateId: string, keepGeometry?: boolean) => void;
   onApplyPalette: (paletteId: string, applyAll: boolean) => void;
   onShuffleVisuals: () => void;
+  onOpenLiveArScan: () => void;
   onUpdateSettings: (partial: Partial<Project['settings']>) => void;
   onStartLaserPaint: () => void;
   onStartTrace: () => void;
@@ -58,6 +59,7 @@ export const EasyModeView: React.FC<EasyModeViewProps> = ({
   onLoadTemplate,
   onApplyPalette,
   onShuffleVisuals,
+  onOpenLiveArScan,
   onUpdateSettings,
   onStartLaserPaint,
   onStartTrace,
@@ -107,9 +109,9 @@ export const EasyModeView: React.FC<EasyModeViewProps> = ({
               <Shuffle size={11} /> Shuffle
             </button>
           </div>
-          {project.settings.aiEnabled && (
-            <button type="button" className="btn btn-sm btn-active-cyan" onClick={() => onSwitchToStudio(true)}>
-              <ScanLine size={13} /> Auto-Detect Objects on My Wall (iPhone!)
+          {project.settings.spatialCalibrationEnabled && (
+            <button type="button" className="btn btn-sm btn-primary" onClick={onOpenLiveArScan}>
+              <ScanLine size={13} /> Live Camera AR Auto-Mapper
             </button>
           )}
           <div className="shader-grid">

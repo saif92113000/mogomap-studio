@@ -13,6 +13,7 @@ import {
   Play,
   QrCode,
   Redo2,
+  ScanLine,
   Settings,
   SlidersHorizontal,
   Snowflake,
@@ -42,6 +43,7 @@ interface TopBarProps {
   onToggleAudio: () => void;
   onTapBpm: () => void;
   onChangeUiMode: (mode: UiMode) => void;
+  onOpenLiveArScan: () => void;
   onEnterLiveAlign: () => void;
   onOpenConnect: () => void;
   onOpenProjectorSetup: () => void;
@@ -69,6 +71,7 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   onToggleAudio,
   onTapBpm,
   onChangeUiMode,
+  onOpenLiveArScan,
   onEnterLiveAlign,
   onOpenConnect,
   onOpenProjectorSetup,
@@ -185,6 +188,16 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
       </div>
 
       <div className="topbar-group">
+        {settings.spatialCalibrationEnabled && (
+          <button
+            type="button"
+            className="btn btn-sm btn-active-cyan hide-mobile"
+            onClick={onOpenLiveArScan}
+            title="Open Live Camera AR Auto-Mapper"
+          >
+            <ScanLine size={13} /> Live Scan
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-icon"

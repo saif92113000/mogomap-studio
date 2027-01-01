@@ -44,6 +44,7 @@ interface AiStudioPanelProps {
   ) => void;
   onRemixScene: (themeId: string) => void;
   onShuffleVisuals: () => void;
+  onOpenLiveArScan: () => void;
   onEnterLiveAlign: () => void;
   onUpdateSurfaceFx: (id: string, patch: Partial<Project['surfaces'][number]['fx']>, recordHistory?: boolean) => void;
   selectedSurfaceId: string | null;
@@ -100,6 +101,7 @@ export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
   onApplyAutoMappedScene,
   onRemixScene,
   onShuffleVisuals,
+  onOpenLiveArScan,
   onEnterLiveAlign,
   onUpdateSurfaceFx,
   selectedSurfaceId,
@@ -311,17 +313,21 @@ export const AiStudioPanel: React.FC<AiStudioPanelProps> = ({
             <span className="tag" style={{ color: '#34d399' }}>iPhone Ready</span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-            Snap your wall from your iPhone (no laptop needed!). Automatically detects TVs, frames, clocks &amp; furniture, maps visuals onto them, and lets you remix &amp; save!
+            Aim your live iPhone camera at your wall — objects get detected and auto-mapped in real time right on screen!
           </div>
 
+          <button type="button" className="btn btn-sm btn-primary" onClick={onOpenLiveArScan}>
+            <ScanLine size={13} /> Open Live Camera AR Auto-Mapper
+          </button>
+
           <div style={{ display: 'flex', gap: 5 }}>
-            <label className="btn btn-sm btn-primary" style={{ flex: 1, cursor: 'pointer' }}>
-              <Camera size={12} /> Snap / Scan Wall
+            <label className="btn btn-xs" style={{ flex: 1, cursor: 'pointer' }}>
+              <Camera size={11} /> From Photo
               <input type="file" accept="image/*" capture="environment" hidden onChange={handlePhotoSelected} />
             </label>
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-xs"
               onClick={() => loadPhotoUrlAndScan(createSampleWallDataUrl())}
               title="Test Auto-Detect instantly on a sample living room wall"
             >

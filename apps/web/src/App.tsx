@@ -21,6 +21,7 @@ import {
   Play,
   Plus,
   Repeat,
+  ScanLine,
   Sliders,
   Sparkles,
   Undo2,
@@ -39,6 +40,7 @@ import { ConnectModal, ProjectorSetupModal } from './components/Modals';
 import { AdminSettingsModal } from './components/AdminSettingsModal';
 import { AiStudioPanel } from './components/AiStudioPanel';
 import { EasyModeView } from './components/EasyModeView';
+import { LiveArScannerOverlay } from './components/LiveArScannerOverlay';
 import {
   CuesView,
   InspectorFxView,
@@ -79,6 +81,7 @@ const StudioApp: React.FC = () => {
   const [paintSourceId, setPaintSourceId] = useState<string | null>(null);
   const [showHandles, setShowHandles] = useState(true);
   const [liveAlignMode, setLiveAlignMode] = useState(false);
+  const [liveArScanOpen, setLiveArScanOpen] = useState(false);
   const [presentMode, setPresentMode] = useState(false);
   const [openModal, setOpenModal] = useState<'none' | 'connect' | 'projector' | 'admin'>('none');
   const [toast, setToast] = useState<string | null>(null);
@@ -658,6 +661,11 @@ const StudioApp: React.FC = () => {
           setMobileTab('none');
           showToast(mode === 'easy' ? 'Easy Show Mode active' : 'Pro Studio Mode active');
         }}
+        onOpenLiveArScan={() => {
+          setPaintSourceId(null);
+          setMobileTab('none');
+          setLiveArScanOpen(true);
+        }}
         onEnterLiveAlign={() => {
           setPaintSourceId(null);
           setShowHandles(true);
@@ -678,6 +686,19 @@ const StudioApp: React.FC = () => {
       {/* iPhone 16 Pro Max 1-Tap Easy Action Strip (Studio Mode) */}
       {!liveAlignMode && !isEasy && (
         <div className="mobile-quickbar">
+          {project.settings.spatialCalibrationEnabled && (
+            <button
+              type="button"
+              className="btn btn-active-cyan"
+              onClick={() => {
+                setPaintSourceId(null);
+                setMobileTab('none');
+                setLiveArScanOpen(true);
+              }}
+            >
+              <ScanLine size={12} /> Live Scan
+            </button>
+          )}
           {project.settings.aiEnabled && (
             <button
               type="button"
@@ -768,6 +789,7 @@ const StudioApp: React.FC = () => {
             onLoadTemplate={store.loadTemplate}
             onApplyPalette={store.applyScenePalette}
             onShuffleVisuals={store.shuffleSceneVisuals}
+            onOpenLiveArScan={() => setLiveArScanOpen(true)}
             onUpdateSettings={store.updateSettings}
             onStartLaserPaint={sharedProps.onStartLaserPaint}
             onStartTrace={() => sharedProps.onStartDraw('freehand-polygon')}
@@ -827,6 +849,7 @@ const StudioApp: React.FC = () => {
                   onApplyAutoMappedScene={store.applyAutoMappedScene}
                   onRemixScene={store.remixCurrentScene}
                   onShuffleVisuals={store.shuffleSceneVisuals}
+                  onOpenLiveArScan={() => setLiveArScanOpen(true)}
                   onEnterLiveAlign={() => {
                     setPaintSourceId(null);
                     setShowHandles(true);
@@ -955,6 +978,10 @@ const StudioApp: React.FC = () => {
                   onApplyAutoMappedScene={store.applyAutoMappedScene}
                   onRemixScene={store.remixCurrentScene}
                   onShuffleVisuals={store.shuffleSceneVisuals}
+                  onOpenLiveArScan={() => {
+                    setMobileTab('none');
+                    setLiveArScanOpen(true);
+                  }}
                   onEnterLiveAlign={() => {
                     setPaintSourceId(null);
                     setShowHandles(true);
@@ -993,6 +1020,25 @@ const StudioApp: React.FC = () => {
             </button>
           ))}
         </nav>
+      )}
+
+      {/* Live Camera AR Auto-Mapper Viewfinder */}
+      {liveArScanOpen && (
+        <LiveArScannerOverlay
+          onApplyAutoMappedScene={store.applyAutoMappedScene}
+          onLockAndAlign={() => {
+            setPaintSourceId(null);
+            setShowHandles(true);
+            setLiveAlignMode(true);
+          }}
+          onLockAndPresent={() => {
+            setPaintSourceId(null);
+            setLiveAlignMode(false);
+            setPresentMode(true);
+          }}
+          onClose={() => setLiveArScanOpen(false)}
+          onToast={showToast}
+        />
       )}
 
       {/* Clean Fullscreen Present Mode (Wireless AirScreen/AirPlay OR HDMI — tap once for Stealth Play Bar!) */}
